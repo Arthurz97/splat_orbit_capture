@@ -14,19 +14,9 @@ def is_splat(obj):
     )
 
 
-def find_splat(context, explicit=None):
-    if explicit is not None and is_splat(explicit):
-        return explicit
-    active = context.active_object
-    if is_splat(active):
-        return active
-    for obj in context.selected_objects:
-        if is_splat(obj):
-            return obj
-    for obj in context.scene.objects:
-        if is_splat(obj):
-            return obj
-    return None
+def find_splat(_context, explicit=None):
+    """Return the splat picked in the panel; there is no silent auto-detection."""
+    return explicit if is_splat(explicit) else None
 
 
 def point_count(obj):

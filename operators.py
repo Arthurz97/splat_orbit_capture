@@ -18,7 +18,7 @@ class SPLATCAP_OT_create_volume(bpy.types.Operator):
         settings = scene.splat_capture
         splat_obj = splat.find_splat(context, settings.splat_object)
         if splat_obj is None:
-            self.report({"ERROR"}, "No Gaussian splat object in the scene")
+            self.report({"ERROR"}, "Pick the splat to capture in the Splat field")
             return {"CANCELLED"}
 
         # remove previous generated volume
@@ -62,7 +62,7 @@ class SPLATCAP_OT_generate_cameras(bpy.types.Operator):
 
         splat_obj = splat.find_splat(context, settings.splat_object)
         if splat_obj is None:
-            self.report({"ERROR"}, "No Gaussian splat object in the scene")
+            self.report({"ERROR"}, "Pick the splat to capture in the Splat field")
             return {"CANCELLED"}
 
         vol = settings.volume_object or bpy.data.objects.get(VOLUME_NAME)

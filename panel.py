@@ -21,6 +21,10 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
 
         row = layout.row()
         row.prop(s, "splat_object")
+        if s.splat_object is None:
+            warn = layout.row()
+            warn.alert = True
+            warn.label(text="Pick the splat to capture", icon="ERROR")
 
         # --- capture volume ---
         box = layout.box()

@@ -147,7 +147,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
 
         splat_obj = splat.find_splat(context, settings.splat_object)
         if splat_obj is None:
-            raise RuntimeError("No Gaussian splat object in the scene")
+            raise RuntimeError("Pick the splat to capture in the Splat field")
 
         # Validate cameras before creating folders, volumes or clipped copies.
         self._cameras = _enabled_cameras(scene)
