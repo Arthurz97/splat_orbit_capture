@@ -3,6 +3,8 @@
 import bpy
 from mathutils import Vector
 
+VOLUME_NAME = "SplatCapture_Volume"
+
 
 def volume_world_corners(obj):
     """The 8 corners of `obj.bound_box` transformed to world space."""
@@ -28,7 +30,7 @@ def volume_world_center(obj):
     return (sum(corners, Vector((0.0, 0.0, 0.0))) / len(corners))
 
 
-def create_volume(splat_obj, source="AUTO", volume_type="BOX", padding=1.1, bounds_percentile=0.1, name="SplatCapture_Volume"):
+def create_volume(splat_obj, source="AUTO", volume_type="BOX", padding=1.1, bounds_percentile=0.1, name=VOLUME_NAME):
     """Create a wireframe mesh volume object (regenerated; `EXISTING` is untouched)."""
     from .splat import robust_world_bounds
 
@@ -67,4 +69,6 @@ def create_volume(splat_obj, source="AUTO", volume_type="BOX", padding=1.1, boun
     obj.hide_select = False
     obj["splat_capture_helper"] = True
     obj["splat_capture_kind"] = "SPHERE" if volume_type == "SPHERE" else ("CYLINDER" if volume_type == "CYLINDER" else "BOX")
+    # Push the new scale to the depsgraph so matrix_world is valid immediately.
+    bpy.context.view_layer.update()
     return obj

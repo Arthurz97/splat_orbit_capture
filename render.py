@@ -271,7 +271,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             if settings.volume_object is None:
                 raise RuntimeError("Pick the object to use as the capture volume")
             return settings.volume_object
-        name = "SplatCapture_Volume"
+        name = volume.VOLUME_NAME
         existing = bpy.data.objects.get(name)
         if existing is not None:
             return existing

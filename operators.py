@@ -4,8 +4,6 @@ import bpy
 
 from . import cameras, splat, volume
 
-VOLUME_NAME = "SplatCapture_Volume"
-
 
 class SPLATCAP_OT_create_volume(bpy.types.Operator):
     bl_idname = "splat_capture.create_volume"
@@ -30,7 +28,7 @@ class SPLATCAP_OT_create_volume(bpy.types.Operator):
             return {"FINISHED"}
 
         # AUTO always rebuilds so volume_type / padding changes apply.
-        existing = bpy.data.objects.get(VOLUME_NAME)
+        existing = bpy.data.objects.get(volume.VOLUME_NAME)
         if settings.volume_object == existing:
             settings.volume_object = None
         if existing is not None:
@@ -42,7 +40,7 @@ class SPLATCAP_OT_create_volume(bpy.types.Operator):
             volume_type=settings.volume_type,
             padding=settings.padding,
             bounds_percentile=settings.bounds_percentile,
-            name=VOLUME_NAME,
+            name=volume.VOLUME_NAME,
         )
         settings.volume_object = vol
         self.report({"INFO"}, "Capture volume ready")
@@ -73,13 +71,10 @@ class SPLATCAP_OT_generate_cameras(bpy.types.Operator):
             self.report({"ERROR"}, "Pick the object to use as the capture volume")
             return {"CANCELLED"}
 
-        vol = settings.volume_object or bpy.data.objects.get(VOLUME_NAME)
+        vol = settings.volume_object or bpy.data.objects.get(volume.VOLUME_NAME)
         if vol is None:
-            vol = volume.create_volume(
-                splat_obj, source="AUTO", volume_type=settings.volume_type,
-                padding=settings.padding, bounds_percentile=settings.bounds_percentile,
-                name=VOLUME_NAME,
-            )
+            self.report({"ERROR"}, "Create the capture volume first (Create Capture Volume)")
+            return {"CANCELLED"}
 
         center = volume.volume_world_center(vol)
         size = volume.volume_world_size(vol)

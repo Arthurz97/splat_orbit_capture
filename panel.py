@@ -2,7 +2,7 @@
 
 import bpy
 
-from . import cameras, progress
+from . import cameras, progress, volume
 
 CAMERA_COLLECTION = cameras.CAMERA_COLLECTION
 
@@ -44,6 +44,10 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         # --- cameras ---
         box = layout.box()
         box.label(text="Cameras", icon="CAMERA_DATA")
+        if s.volume_object is None and bpy.data.objects.get(volume.VOLUME_NAME) is None:
+            warn = box.row()
+            warn.alert = True
+            warn.label(text="Create the capture volume first", icon="ERROR")
         box.prop(s, "strategy")
 
         strategy = s.strategy
