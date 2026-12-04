@@ -136,6 +136,11 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "res_y": scene.render.resolution_y,
             "res_pct": scene.render.resolution_percentage,
             "use_compositing": scene.render.use_compositing,
+            "image_format": scene.render.image_settings.file_format,
+            "image_color_mode": scene.render.image_settings.color_mode,
+            "image_color_depth": scene.render.image_settings.color_depth,
+            "image_compression": scene.render.image_settings.compression,
+            "use_motion_blur": scene.render.use_motion_blur,
             "view_transform": scene.view_settings.view_transform,
             "look": scene.view_settings.look,
             "exposure": scene.view_settings.exposure,
@@ -293,6 +298,12 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         scene.render.resolution_y = snap["res_y"]
         scene.render.resolution_percentage = snap["res_pct"]
         scene.render.use_compositing = snap["use_compositing"]
+        # restore image output settings (file_format first: it clamps the others)
+        scene.render.image_settings.file_format = snap["image_format"]
+        scene.render.image_settings.color_mode = snap["image_color_mode"]
+        scene.render.image_settings.color_depth = snap["image_color_depth"]
+        scene.render.image_settings.compression = snap["image_compression"]
+        scene.render.use_motion_blur = snap["use_motion_blur"]
         # restore samples
         scene.eevee.taa_render_samples = snap["eevee_taa_render_samples"]
         if hasattr(scene, "cycles") and snap.get("cycles_samples") is not None:
