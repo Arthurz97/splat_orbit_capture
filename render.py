@@ -6,9 +6,30 @@ import time
 
 import bpy
 
-from . import gn_clip, splat, volume
+from . import gn_clip, progress, splat, volume
 
 REPORT_NAME = "capture_report.json"
+
+
+def _tag_redraw(context):
+    """Force the UI (panel and status bar) to repaint between frames."""
+    for window in context.window_manager.windows:
+        screen = window.screen
+        if screen is None:
+            continue
+        for area in screen.areas:
+            area.tag_redraw()
+
+
+def _set_status(context, text):
+    """Show (or clear with None) a message in the status bar."""
+    workspace = getattr(context, "workspace", None)
+    if workspace is None:
+        return
+    try:
+        workspace.status_text_set(text)
+    except Exception:  # noqa: BLE001 - status bar may be unavailable
+        pass
 
 
 def _world_background_node(world):
@@ -240,7 +261,10 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         # lock the UI so the viewport does not compete with the renderer
         scene.render.use_lock_interface = True
 
+        progress.begin(len(self._cameras))
         context.window_manager.progress_begin(0, len(self._cameras))
+        _set_status(context, f"Rendering 0/{len(self._cameras)} | ESC to cancel")
+        _tag_redraw(context)
 
     def _resolve_volume(self, settings, splat_obj):
         if settings.volume_source == "EXISTING" and settings.volume_object is not None:
@@ -285,7 +309,13 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         self._timings.append(time.perf_counter() - started)
         self._rendered += 1
         self._index += 1
+        progress.update(self._rendered)
         context.window_manager.progress_update(self._rendered)
+        _set_status(
+            context,
+            f"Rendering {self._rendered}/{len(self._cameras)} | ESC to cancel",
+        )
+        _tag_redraw(context)
 
     # -- modal ----------------------------------------------------------- #
 
@@ -317,6 +347,9 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             context.window_manager.event_timer_remove(self._timer)
             self._timer = None
         context.window_manager.progress_end()
+        progress.end()
+        _set_status(context, None)
+        _tag_redraw(context)
 
         scene.camera = snap["camera"]
         scene.render.filepath = snap["filepath"]

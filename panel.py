@@ -2,7 +2,7 @@
 
 import bpy
 
-from . import cameras
+from . import cameras, progress
 
 CAMERA_COLLECTION = cameras.CAMERA_COLLECTION
 
@@ -137,7 +137,21 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         box.prop(s, "samples")
         box.prop(s, "isolate_splat")
         box.prop(s, "output_dir")
-        box.operator("splat_capture.render", icon="RENDER_STILL")
+        state = progress.STATE
+        row = box.row()
+        row.enabled = not state["active"]
+        row.operator("splat_capture.render", icon="RENDER_STILL")
+
+        if state["active"]:
+            total = state["total"]
+            current = state["current"]
+            factor = (current / total) if total else 0.0
+            col = box.column(align=True)
+            col.progress(
+                factor=min(1.0, factor),
+                text=f"Rendering {current}/{total}",
+            )
+            col.label(text="Press ESC to cancel", icon="INFO")
 
         if not bpy.data.filepath:
             layout.label(text="Save the .blend first", icon="ERROR")

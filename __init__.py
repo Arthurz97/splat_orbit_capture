@@ -2,7 +2,7 @@
 
 import bpy
 
-from . import operators, panel, properties, render
+from . import operators, panel, progress, properties, render
 
 __all__ = ["register", "unregister"]
 
@@ -16,13 +16,22 @@ _CLASSES = (
 )
 
 
+def _reset_progress(*_args):
+    """Drop a progress bar left behind when a file is loaded mid-batch."""
+    progress.end()
+
+
 def register():
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
     properties.register()
+    if _reset_progress not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(_reset_progress)
 
 
 def unregister():
+    if _reset_progress in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(_reset_progress)
     try:
         properties.unregister()
     except Exception:  # noqa: BLE001 - already removed
