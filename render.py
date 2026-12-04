@@ -172,6 +172,14 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "diffuse_only": settings.diffuse_only,
             "clip_splats": settings.clip_splats,
             "bounds_percentile": getattr(settings, "bounds_percentile", 0.1),
+            "padding": settings.padding,
+            "margin": settings.margin,
+            "lens": settings.lens,
+            "overlap": settings.overlap,
+            "samples": getattr(settings, "samples", 64),
+            "fit_per_camera": getattr(settings, "fit_per_camera", False),
+            "fit_per_camera_mode": getattr(settings, "fit_per_camera_mode", "VOLUME"),
+            "camera_count": len(self._cameras),
         }
         scene.render.image_settings.file_format = "PNG"
         scene.render.image_settings.color_mode = "RGBA"
@@ -336,18 +344,16 @@ class SPLATCAP_OT_render(bpy.types.Operator):
                 pass
             self._copy = None
 
-        if not cancelled:
-            self._write_report(scene)
+        self._write_report(scene, cancelled=cancelled)
 
-    def _write_report(self, scene):
-        settings = self._settings
+    def _write_report(self, scene, cancelled=False):
         elapsed = time.perf_counter() - self._started
         timings = self._timings or [0.0]
         report = {
             "addon": "splat_orbit_capture",
             "blender": bpy.app.version_string,
             "timestamp": _timestamp(),
-            "cancelled": False,
+            "cancelled": cancelled,
             "splat": self._original_splat.name,
             "splat_points": splat.point_count(self._original_splat),
             "clipped_copy": getattr(self, "_clipped_copy_name", None),
