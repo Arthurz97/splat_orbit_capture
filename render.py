@@ -99,6 +99,11 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         if splat_obj is None:
             raise RuntimeError("No Gaussian splat object in the scene")
 
+        # Validate cameras before creating folders, volumes or clipped copies.
+        self._cameras = _enabled_cameras(scene)
+        if not self._cameras:
+            raise RuntimeError("No active cameras in SplatCapture_Cameras (generate cameras first)")
+
         out_root = bpy.path.abspath(settings.output_dir or "//render/")
         self._out_dir = os.path.join(out_root, _timestamp())
         os.makedirs(self._out_dir, exist_ok=True)
@@ -125,6 +130,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
 
         self._hide_target = hide_target
         self._original_splat = splat_obj
+        self._clipped_copy_name = self._copy.name if self._copy is not None else None
 
         # snapshot scene state
         self._snapshot = {
@@ -204,9 +210,6 @@ class SPLATCAP_OT_render(bpy.types.Operator):
 
         self._original_splat.hide_render = (hide_target != self._original_splat)
 
-        self._cameras = _enabled_cameras(scene)
-        if not self._cameras:
-            raise RuntimeError("No active cameras in SplatCapture_Cameras (generate cameras first)")
         self._index = 0
         self._rendered = 0
         self._started = time.perf_counter()
@@ -347,7 +350,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "cancelled": False,
             "splat": self._original_splat.name,
             "splat_points": splat.point_count(self._original_splat),
-            "clipped_copy": self._copy.name if self._copy else None,
+            "clipped_copy": getattr(self, "_clipped_copy_name", None),
             "views_rendered": self._rendered,
             "output_dir": self._out_dir,
             "render": self._render_info,
