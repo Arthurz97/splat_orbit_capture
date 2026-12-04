@@ -48,14 +48,13 @@ def create_volume(splat_obj, source="AUTO", volume_type="BOX", padding=1.1, boun
     size = Vector((max(size.x, 1e-4), max(size.y, 1e-4), max(size.z, 1e-4))) * padding
 
     if volume_type == "SPHERE":
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=1.0, location=tuple(center))
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, location=tuple(center))
         obj = bpy.context.object
-        scale = (size * 0.5)
-        obj.scale = (scale.x, scale.y, scale.z)
+        obj.scale = tuple(size)
     elif volume_type == "CYLINDER":
-        bpy.ops.mesh.primitive_cylinder_add(radius=1.0, depth=1.0, location=tuple(center))
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.5, depth=1.0, location=tuple(center))
         obj = bpy.context.object
-        obj.scale = (size.x * 0.5, size.y * 0.5, size.z)
+        obj.scale = tuple(size)
     else:  # BOX
         bpy.ops.mesh.primitive_cube_add(size=1.0, location=tuple(center))
         obj = bpy.context.object
