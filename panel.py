@@ -91,6 +91,7 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         # margin: hidden for MANUAL/CURVE/GRID per strategy simplicity.
         if not simple:
             box.prop(s, "margin")
+            box.prop(s, "fit_per_camera")
 
         if strategy != "MANUAL":
             box.prop(s, "lens")

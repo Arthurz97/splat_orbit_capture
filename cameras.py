@@ -315,16 +315,25 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
     requested = max(1, settings.views)
 
     cameras = []
+    distances = []
     shared = bpy.data.cameras.get("SplatCapture_Lens") or bpy.data.cameras.new("SplatCapture_Lens")
     shared.sensor_fit = "AUTO"
+    fit_per_camera = getattr(settings, "fit_per_camera", False)
 
     def add(name, location):
         cameras.append(_make_camera(scene, coll, name, location, lens, target, shared, radius))
+        distances.append((Vector(location) - center).length)
 
     def framed(directions):
         if corners:
             return compute_framed_distance(directions, corners, center, fov_x, fov_y, margin, fallback_distance)
         return fallback_distance
+
+    def place(direction, uniform_distance):
+        """Position distance for one direction: per-camera fit or the uniform one."""
+        d = direction.normalized()
+        cam_dist = framed([d]) if fit_per_camera else uniform_distance
+        return center + d * cam_dist
 
     def fitted(build, count):
         """Build directions for `count`, then refine the count from the real framed distance."""
@@ -357,7 +366,7 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
                 initial_count(),
             )
         for i, direction in enumerate(directions):
-            add(f"cam_{i + 1:04d}", center + direction.normalized() * distance)
+            add(f"cam_{i + 1:04d}", place(direction, distance))
 
     elif strategy == "ORBIT":
         directions, distance = fitted(
@@ -365,7 +374,7 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
             initial_count(),
         )
         for i, direction in enumerate(directions):
-            add(f"cam_{i + 1:04d}", center + direction.normalized() * distance)
+            add(f"cam_{i + 1:04d}", place(direction, distance))
 
     elif strategy == "DOME":
         def dome_directions(count):
@@ -379,13 +388,21 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
 
         directions, distance = fitted(dome_directions, initial_count())
         for i, direction in enumerate(directions):
-            add(f"cam_{i + 1:04d}", center + direction.normalized() * distance)
+            add(f"cam_{i + 1:04d}", place(direction, distance))
 
     elif strategy == "GRID":
         _generate_grid(scene, settings, center, radius, fallback_distance, add)
 
     elif strategy == "CURVE":
         _generate_curve(scene, settings, center, add)
+
+    # All cameras share one camera data-block: derive clip planes from the
+    # full distance range so the last camera does not override the others.
+    if distances:
+        min_dist = min(distances)
+        max_dist = max(distances)
+        shared.clip_start = max(1e-3, min(0.1, min_dist * 0.01))
+        shared.clip_end = max(1000.0, max_dist + radius * 4.0)
 
     return cameras
 

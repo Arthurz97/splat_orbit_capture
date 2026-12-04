@@ -98,6 +98,11 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         max=5.0,
         description="Framing scale around the capture volume (1.0 fits volume corners; below 1.0 zooms closer for irregular objects)",
     )
+    fit_per_camera: bpy.props.BoolProperty(
+        name="Fit Per Camera",
+        default=False,
+        description="Compute framing distance individually for each camera instead of using one uniform distance for all views",
+    )
     lens: bpy.props.FloatProperty(name="Lens", default=50.0, min=1.0, max=300.0)
 
     curve_object: bpy.props.PointerProperty(type=bpy.types.Object, poll=_curve_poll, name="Curve Object")
