@@ -68,12 +68,37 @@ FIT_PER_CAMERA_MODE = [
 
 
 class SplatCaptureSettings(bpy.types.PropertyGroup):
-    splat_object: bpy.props.PointerProperty(type=bpy.types.Object, poll=_splat_poll, name="Splat")
+    splat_object: bpy.props.PointerProperty(
+        type=bpy.types.Object,
+        poll=_splat_poll,
+        name="Splat",
+        description="Gaussian splat to capture (empty = use the active or first splat in the scene)",
+    )
 
-    volume_source: bpy.props.EnumProperty(name="Volume Source", items=VOLUME_SOURCE, default="AUTO")
-    volume_type: bpy.props.EnumProperty(name="Volume Type", items=VOLUME_TYPE, default="BOX")
-    volume_object: bpy.props.PointerProperty(type=bpy.types.Object, name="Volume Object")
-    padding: bpy.props.FloatProperty(name="Padding", default=1.1, min=1.0, max=4.0)
+    volume_source: bpy.props.EnumProperty(
+        name="Volume Source",
+        items=VOLUME_SOURCE,
+        default="AUTO",
+        description="Where the capture volume comes from",
+    )
+    volume_type: bpy.props.EnumProperty(
+        name="Volume Type",
+        items=VOLUME_TYPE,
+        default="BOX",
+        description="Shape of the auto-generated capture volume",
+    )
+    volume_object: bpy.props.PointerProperty(
+        type=bpy.types.Object,
+        name="Volume Object",
+        description="Object used as the capture volume when Volume Source is Existing Object",
+    )
+    padding: bpy.props.FloatProperty(
+        name="Padding",
+        default=1.1,
+        min=1.0,
+        max=4.0,
+        description="Extra space around the splat bounds when generating the auto volume (1.1 = 10% larger)",
+    )
     bounds_percentile: bpy.props.FloatProperty(
         name="Bounds Percentile",
         default=0.1,
@@ -81,21 +106,85 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         max=5.0,
         description="Percent of extreme points ignored per axis when computing the auto capture volume (0.0 keeps the full min/max extent; increase to ignore distant floaters)",
     )
-    clip_splats: bpy.props.BoolProperty(name="Clip Splats", default=True)
+    clip_splats: bpy.props.BoolProperty(
+        name="Clip Splats",
+        default=True,
+        description="Render only the splat points inside the capture volume",
+    )
     diffuse_only: bpy.props.BoolProperty(name="Diffuse Only", default=True, description="Remove view-dependent SH bands")
 
-    strategy: bpy.props.EnumProperty(name="Strategy", items=STRATEGY, default="SPHERE")
-    sphere_mode: bpy.props.EnumProperty(name="Sphere Mode", items=SPHERE_MODE, default="RINGS")
-    rings: bpy.props.IntProperty(name="Rings", default=5, min=1, max=1000)
-    per_ring: bpy.props.IntProperty(name="Per Ring", default=24, min=3, max=360)
-    add_poles: bpy.props.BoolProperty(name="Add Poles", default=False)
+    strategy: bpy.props.EnumProperty(
+        name="Strategy",
+        items=STRATEGY,
+        default="SPHERE",
+        description="Camera placement pattern",
+    )
+    sphere_mode: bpy.props.EnumProperty(
+        name="Sphere Mode",
+        items=SPHERE_MODE,
+        default="RINGS",
+        description="How the sphere positions are distributed",
+    )
+    rings: bpy.props.IntProperty(
+        name="Rings",
+        default=5,
+        min=1,
+        max=1000,
+        description="Number of rings evenly spread between -Elevation Limit and +Elevation Limit",
+    )
+    per_ring: bpy.props.IntProperty(
+        name="Per Ring",
+        default=24,
+        min=3,
+        max=360,
+        description="Cameras per ring, evenly spaced in azimuth",
+    )
+    add_poles: bpy.props.BoolProperty(
+        name="Add Poles",
+        default=False,
+        description="Add one camera at the top pole and one at the bottom pole",
+    )
     stagger_rings: bpy.props.BoolProperty(name="Stagger Rings", default=False, description="Offset odd rings by half an azimuth step")
-    shells: bpy.props.IntProperty(name="Shells", default=1, min=1, max=50)
-    views_auto: bpy.props.BoolProperty(name="Auto Views", default=True)
-    views: bpy.props.IntProperty(name="Views", default=120, min=1, max=10000)
-    overlap: bpy.props.FloatProperty(name="Overlap", default=0.7, min=0.0, max=0.95)
-    elevation_limit: bpy.props.FloatProperty(name="Elevation Limit", default=80.0, min=0.0, max=89.9)
-    orbit_elevation: bpy.props.FloatProperty(name="Orbit Elevation", default=15.0, min=-89.0, max=89.0)
+    shells: bpy.props.IntProperty(
+        name="Shells",
+        default=1,
+        min=1,
+        max=50,
+        description="Cube-sphere resolution; higher values add more cameras around the sphere",
+    )
+    views_auto: bpy.props.BoolProperty(
+        name="Auto Views",
+        default=True,
+        description="Derive the camera count from Overlap instead of using Views",
+    )
+    views: bpy.props.IntProperty(
+        name="Views",
+        default=120,
+        min=1,
+        max=10000,
+        description="Camera count used when Auto Views is off",
+    )
+    overlap: bpy.props.FloatProperty(
+        name="Overlap",
+        default=0.7,
+        min=0.0,
+        max=0.95,
+        description="Frame overlap between neighboring views; higher values add more cameras",
+    )
+    elevation_limit: bpy.props.FloatProperty(
+        name="Elevation Limit",
+        default=80.0,
+        min=0.0,
+        max=89.9,
+        description="Maximum camera elevation above the horizon, in degrees",
+    )
+    orbit_elevation: bpy.props.FloatProperty(
+        name="Orbit Elevation",
+        default=15.0,
+        min=-89.0,
+        max=89.0,
+        description="Camera height for the Orbit strategy, in degrees (0 = horizon, negative = below)",
+    )
     margin: bpy.props.FloatProperty(
         name="Margin",
         default=0.9,
@@ -114,30 +203,115 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         default="VOLUME",
         description="Geometry source used when Fit Per Camera is enabled",
     )
-    lens: bpy.props.FloatProperty(name="Lens", default=50.0, min=1.0, max=300.0)
+    lens: bpy.props.FloatProperty(
+        name="Lens",
+        default=50.0,
+        min=1.0,
+        max=300.0,
+        description="Focal length in mm on a 36 mm sensor (lower = wider view, closer cameras)",
+    )
 
-    curve_object: bpy.props.PointerProperty(type=bpy.types.Object, poll=_curve_poll, name="Curve Object")
-    curve_samples: bpy.props.IntProperty(name="Curve Samples", default=60, min=1, max=10000)
-    curve_offset: bpy.props.FloatProperty(name="Curve Offset", default=0.0)
-    curve_trim_start: bpy.props.FloatProperty(name="Trim Start", default=0.0, min=0.0, max=1.0)
-    curve_trim_end: bpy.props.FloatProperty(name="Trim End", default=1.0, min=0.0, max=1.0)
+    curve_object: bpy.props.PointerProperty(
+        type=bpy.types.Object,
+        poll=_curve_poll,
+        name="Curve Object",
+        description="Curve the cameras follow (empty = first curve found in the scene)",
+    )
+    curve_samples: bpy.props.IntProperty(
+        name="Curve Samples",
+        default=60,
+        min=1,
+        max=10000,
+        description="Number of cameras sampled along the curve",
+    )
+    curve_offset: bpy.props.FloatProperty(
+        name="Curve Offset",
+        default=0.0,
+        description="Vertical offset added to every camera on the curve",
+    )
+    curve_trim_start: bpy.props.FloatProperty(
+        name="Trim Start",
+        default=0.0,
+        min=0.0,
+        max=1.0,
+        description="Skip this fraction of the curve at the start",
+    )
+    curve_trim_end: bpy.props.FloatProperty(
+        name="Trim End",
+        default=1.0,
+        min=0.0,
+        max=1.0,
+        description="Stop at this fraction of the curve (1.0 = the end)",
+    )
 
     grid_pass: bpy.props.EnumProperty(
         name="Grid Pass",
         items=[("SINGLE", "Single", "Nadir only"), ("DOUBLE", "Double", "Nadir + oblique")],
         default="DOUBLE",
+        description="Capture passes for the Grid strategy",
     )
-    grid_tilt: bpy.props.FloatProperty(name="Grid Tilt", default=35.0, min=0.0, max=80.0)
-    grid_altitude: bpy.props.FloatProperty(name="Grid Altitude", default=0.0, min=0.0)
+    grid_tilt: bpy.props.FloatProperty(
+        name="Grid Tilt",
+        default=35.0,
+        min=0.0,
+        max=80.0,
+        description="Forward tilt of the oblique pass, in degrees",
+    )
+    grid_altitude: bpy.props.FloatProperty(
+        name="Grid Altitude",
+        default=0.0,
+        min=0.0,
+        description="Camera height above the volume center (0 = derived from the volume)",
+    )
 
-    engine: bpy.props.EnumProperty(name="Engine", items=ENGINE, default="BLENDER_EEVEE")
-    background: bpy.props.EnumProperty(name="Background", items=BACKGROUND, default="ALPHA")
-    bg_color: bpy.props.FloatVectorProperty(name="Background Color", subtype="COLOR", default=(0.18, 0.18, 0.18), min=0.0, max=1.0)
-    resolution_x: bpy.props.IntProperty(name="Resolution X", default=1024, min=16, max=8192, update=_sync_resolution_x)
-    resolution_y: bpy.props.IntProperty(name="Resolution Y", default=1024, min=16, max=8192, update=_sync_resolution_y)
+    engine: bpy.props.EnumProperty(
+        name="Engine",
+        items=ENGINE,
+        default="BLENDER_EEVEE",
+        description="Render engine used for the capture batch",
+    )
+    background: bpy.props.EnumProperty(
+        name="Background",
+        items=BACKGROUND,
+        default="ALPHA",
+        description="Output background: transparent alpha or a solid color",
+    )
+    bg_color: bpy.props.FloatVectorProperty(
+        name="Background Color",
+        subtype="COLOR",
+        default=(0.18, 0.18, 0.18),
+        min=0.0,
+        max=1.0,
+        description="Background color used when Background is Solid",
+    )
+    resolution_x: bpy.props.IntProperty(
+        name="Resolution X",
+        default=1024,
+        min=16,
+        max=8192,
+        update=_sync_resolution_x,
+        description="Output width in pixels for each view",
+    )
+    resolution_y: bpy.props.IntProperty(
+        name="Resolution Y",
+        default=1024,
+        min=16,
+        max=8192,
+        update=_sync_resolution_y,
+        description="Output height in pixels for each view",
+    )
     samples: bpy.props.IntProperty(name="Samples", default=64, min=1, max=4096, description="Render samples per view")
-    isolate_splat: bpy.props.BoolProperty(name="Isolate Splat", default=True)
-    output_dir: bpy.props.StringProperty(name="Output", subtype="DIR_PATH", default="//render/")
+    isolate_splat: bpy.props.BoolProperty(
+        name="Isolate Splat",
+        default=True,
+        description="Hide every other object during the batch so only the splat is captured",
+    )
+    output_dir: bpy.props.StringProperty(
+        name="Output",
+        subtype="DIR_PATH",
+        default="//render/",
+        description="Folder that receives one timestamped subfolder per batch",
+    )
 
 
 def register():

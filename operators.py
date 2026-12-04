@@ -10,6 +10,7 @@ VOLUME_NAME = "SplatCapture_Volume"
 class SPLATCAP_OT_create_volume(bpy.types.Operator):
     bl_idname = "splat_capture.create_volume"
     bl_label = "Create Capture Volume"
+    bl_description = "Create or rebuild the wireframe capture volume from the splat bounds"
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -47,6 +48,7 @@ class SPLATCAP_OT_create_volume(bpy.types.Operator):
 class SPLATCAP_OT_generate_cameras(bpy.types.Operator):
     bl_idname = "splat_capture.generate_cameras"
     bl_label = "Generate Cameras"
+    bl_description = "Generate capture cameras from the current strategy and framing settings"
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -93,6 +95,7 @@ class SPLATCAP_OT_generate_cameras(bpy.types.Operator):
 class SPLATCAP_OT_add_camera_from_view(bpy.types.Operator):
     bl_idname = "splat_capture.add_camera_from_view"
     bl_label = "Add Camera from View"
+    bl_description = "Add a camera at the current 3D viewport position and orientation"
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
@@ -126,6 +129,7 @@ class SPLATCAP_OT_add_camera_from_view(bpy.types.Operator):
 class SPLATCAP_OT_clear_cameras(bpy.types.Operator):
     bl_idname = "splat_capture.clear_cameras"
     bl_label = "Clear Cameras"
+    bl_description = "Delete all capture cameras and their collection"
     bl_options = {"REGISTER", "UNDO"}
 
     def execute(self, context):
