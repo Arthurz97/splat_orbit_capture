@@ -35,6 +35,7 @@ class SPLATCAP_OT_create_volume(bpy.types.Operator):
             source=source,
             volume_type=settings.volume_type,
             padding=settings.padding,
+            bounds_percentile=settings.bounds_percentile,
             name=VOLUME_NAME,
         )
         if vol is not None:
@@ -66,7 +67,8 @@ class SPLATCAP_OT_generate_cameras(bpy.types.Operator):
         if vol is None:
             vol = volume.create_volume(
                 splat_obj, source="AUTO", volume_type=settings.volume_type,
-                padding=settings.padding, name=VOLUME_NAME,
+                padding=settings.padding, bounds_percentile=settings.bounds_percentile,
+                name=VOLUME_NAME,
             )
 
         center = volume.volume_world_center(vol)

@@ -28,7 +28,7 @@ def volume_world_center(obj):
     return (sum(corners, Vector((0.0, 0.0, 0.0))) / len(corners))
 
 
-def create_volume(splat_obj, source="AUTO", volume_type="BOX", padding=1.1, name="SplatCapture_Volume"):
+def create_volume(splat_obj, source="AUTO", volume_type="BOX", padding=1.1, bounds_percentile=0.1, name="SplatCapture_Volume"):
     """Create a wireframe mesh volume object (regenerated; `EXISTING` is untouched)."""
     from .splat import robust_world_bounds
 
@@ -41,7 +41,7 @@ def create_volume(splat_obj, source="AUTO", volume_type="BOX", padding=1.1, name
         bpy.data.objects.remove(existing, do_unlink=True)
 
     # padding is applied once here; robust_world_bounds must not also pad.
-    lo, hi = robust_world_bounds(splat_obj, margin=1.0)
+    lo, hi = robust_world_bounds(splat_obj, percentile=bounds_percentile, margin=1.0)
     center = (lo + hi) / 2.0
     size = hi - lo
 

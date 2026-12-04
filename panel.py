@@ -29,6 +29,7 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         if s.volume_source == "AUTO":
             box.prop(s, "volume_type")
             box.prop(s, "padding")
+            box.prop(s, "bounds_percentile")
         else:
             box.prop(s, "volume_object")
         row = box.row(align=True)

@@ -69,6 +69,13 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     volume_type: bpy.props.EnumProperty(name="Volume Type", items=VOLUME_TYPE, default="BOX")
     volume_object: bpy.props.PointerProperty(type=bpy.types.Object, name="Volume Object")
     padding: bpy.props.FloatProperty(name="Padding", default=1.1, min=1.0, max=4.0)
+    bounds_percentile: bpy.props.FloatProperty(
+        name="Bounds Percentile",
+        default=0.1,
+        min=0.0,
+        max=5.0,
+        description="Percent of extreme points ignored per axis when computing the auto capture volume (0.0 keeps the full min/max extent; increase to ignore distant floaters)",
+    )
     clip_splats: bpy.props.BoolProperty(name="Clip Splats", default=True)
     diffuse_only: bpy.props.BoolProperty(name="Diffuse Only", default=True, description="Remove view-dependent SH bands")
 
@@ -84,7 +91,13 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     overlap: bpy.props.FloatProperty(name="Overlap", default=0.7, min=0.0, max=0.95)
     elevation_limit: bpy.props.FloatProperty(name="Elevation Limit", default=80.0, min=0.0, max=89.9)
     orbit_elevation: bpy.props.FloatProperty(name="Orbit Elevation", default=15.0, min=-89.0, max=89.0)
-    margin: bpy.props.FloatProperty(name="Margin", default=1.15, min=1.0, max=5.0)
+    margin: bpy.props.FloatProperty(
+        name="Margin",
+        default=0.9,
+        min=0.4,
+        max=5.0,
+        description="Framing scale around the capture volume (1.0 fits volume corners; below 1.0 zooms closer for irregular objects)",
+    )
     lens: bpy.props.FloatProperty(name="Lens", default=50.0, min=1.0, max=300.0)
 
     curve_object: bpy.props.PointerProperty(type=bpy.types.Object, poll=_curve_poll, name="Curve Object")

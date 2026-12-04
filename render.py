@@ -160,6 +160,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "isolate_splat": settings.isolate_splat,
             "diffuse_only": settings.diffuse_only,
             "clip_splats": settings.clip_splats,
+            "bounds_percentile": getattr(settings, "bounds_percentile", 0.1),
         }
         scene.render.image_settings.file_format = "PNG"
         scene.render.image_settings.color_mode = "RGBA"
@@ -221,6 +222,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             source=settings.volume_source,
             volume_type=settings.volume_type,
             padding=settings.padding,
+            bounds_percentile=getattr(settings, "bounds_percentile", 0.1),
             name=name,
         )
 

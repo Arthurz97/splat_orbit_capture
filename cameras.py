@@ -304,6 +304,7 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
 
     margin = settings.margin
     fallback_distance = radius / math.sin(min_fov / 2.0) * margin if radius > 1e-9 else margin
+    fallback_distance = max(1e-4, fallback_distance)
     center = Vector(center)
 
     target = _ensure_target(scene, center, target_name)
@@ -325,6 +326,20 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
             return compute_framed_distance(directions, corners, center, fov_x, fov_y, margin, fallback_distance)
         return fallback_distance
 
+    def fitted(build, count):
+        """Build directions for `count`, then refine the count from the real framed distance."""
+        directions = build(count)
+        distance = framed(directions)
+        if auto and corners:
+            refined = auto_view_count(radius, distance, min_fov, overlap)
+            if refined != count:
+                directions = build(refined)
+                distance = framed(directions)
+        return directions, distance
+
+    def initial_count():
+        return auto_view_count(radius, fallback_distance, min_fov, overlap) if auto else requested
+
     if strategy == "SPHERE":
         mode = getattr(settings, "sphere_mode", "RINGS")
         if mode == "RINGS":
@@ -332,40 +347,39 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
                 settings.per_ring, settings.rings, settings.elevation_limit,
                 settings.add_poles, 1.0, settings.stagger_rings,
             )
+            distance = framed(directions)
         elif mode == "CUBE_SHELL":
             directions = cube_shell_positions(settings.shells, 1.0)
+            distance = framed(directions)
         else:  # FIBONACCI
-            count = auto_view_count(radius, fallback_distance, min_fov, overlap) if auto else requested
-            directions = sphere_positions(count, settings.elevation_limit, 1.0)
-        distance = framed(directions)
+            directions, distance = fitted(
+                lambda n: sphere_positions(n, settings.elevation_limit, 1.0),
+                initial_count(),
+            )
         for i, direction in enumerate(directions):
             add(f"cam_{i + 1:04d}", center + direction.normalized() * distance)
 
     elif strategy == "ORBIT":
-        count = auto_view_count(radius, fallback_distance, min_fov, overlap) if auto else requested
-        directions = _ring(count, settings.orbit_elevation, 1.0)
-        distance = framed(directions)
+        directions, distance = fitted(
+            lambda n: _ring(n, settings.orbit_elevation, 1.0),
+            initial_count(),
+        )
         for i, direction in enumerate(directions):
             add(f"cam_{i + 1:04d}", center + direction.normalized() * distance)
 
     elif strategy == "DOME":
-        count = auto_view_count(radius, fallback_distance, min_fov, overlap) if auto else requested
-        per_ring = max(4, int(count * 0.5))
-        rings = [0.0, settings.elevation_limit * 0.5, settings.elevation_limit]
-        directions = []
-        total = 0
-        sizes = []
-        for ring_index, elevation in enumerate(rings):
-            n = per_ring if ring_index > 0 else max(per_ring, count - per_ring * (len(rings) - 1))
-            sizes.append(n)
-            directions.extend(_ring(n, elevation, 1.0))
-        distance = framed(directions)
-        total = 0
-        for ring_index, elevation in enumerate(rings):
-            n = sizes[ring_index]
-            for i, direction in enumerate(_ring(n, elevation, 1.0)):
-                add(f"cam_{total + i + 1:04d}", center + direction.normalized() * distance)
-            total += n
+        def dome_directions(count):
+            per_ring = max(4, int(count * 0.5))
+            rings = [0.0, settings.elevation_limit * 0.5, settings.elevation_limit]
+            directions = []
+            for ring_index, elevation in enumerate(rings):
+                n = per_ring if ring_index > 0 else max(per_ring, count - per_ring * (len(rings) - 1))
+                directions.extend(_ring(n, elevation, 1.0))
+            return directions
+
+        directions, distance = fitted(dome_directions, initial_count())
+        for i, direction in enumerate(directions):
+            add(f"cam_{i + 1:04d}", center + direction.normalized() * distance)
 
     elif strategy == "GRID":
         _generate_grid(scene, settings, center, radius, fallback_distance, add)
