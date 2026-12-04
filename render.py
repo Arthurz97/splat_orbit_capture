@@ -142,6 +142,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "res_y": scene.render.resolution_y,
             "res_pct": scene.render.resolution_percentage,
             "use_compositing": scene.render.use_compositing,
+            "use_lock_interface": scene.render.use_lock_interface,
             "image_format": scene.render.image_settings.file_format,
             "image_color_mode": scene.render.image_settings.color_mode,
             "image_color_depth": scene.render.image_settings.color_depth,
@@ -223,6 +224,9 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         self._started = time.perf_counter()
         self._timings = []
         self._settings = settings
+
+        # lock the UI so the viewport does not compete with the renderer
+        scene.render.use_lock_interface = True
 
         context.window_manager.progress_begin(0, len(self._cameras))
 
@@ -309,6 +313,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         scene.render.resolution_y = snap["res_y"]
         scene.render.resolution_percentage = snap["res_pct"]
         scene.render.use_compositing = snap["use_compositing"]
+        scene.render.use_lock_interface = snap["use_lock_interface"]
         # restore image output settings (file_format first: it clamps the others)
         scene.render.image_settings.file_format = snap["image_format"]
         scene.render.image_settings.color_mode = snap["image_color_mode"]
