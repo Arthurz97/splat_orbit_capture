@@ -85,7 +85,7 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         name="Volume Type",
         items=VOLUME_TYPE,
         default="BOX",
-        description="Shape of the auto-generated capture volume",
+        description="Shape of the capture volume, also used to clip an existing object",
     )
     volume_object: bpy.props.PointerProperty(
         type=bpy.types.Object,

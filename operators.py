@@ -21,26 +21,30 @@ class SPLATCAP_OT_create_volume(bpy.types.Operator):
             self.report({"ERROR"}, "Pick the splat to capture in the Splat field")
             return {"CANCELLED"}
 
-        # remove previous generated volume
-        source = "EXISTING" if settings.volume_source == "EXISTING" else "AUTO"
+        # Existing objects are never created or rebuilt here; only validated.
+        if settings.volume_source == "EXISTING":
+            if settings.volume_object is None:
+                self.report({"ERROR"}, "Pick the object to use as the capture volume")
+                return {"CANCELLED"}
+            self.report({"INFO"}, f"Using {settings.volume_object.name} as capture volume")
+            return {"FINISHED"}
+
+        # AUTO always rebuilds so volume_type / padding changes apply.
         existing = bpy.data.objects.get(VOLUME_NAME)
-        if source != "EXISTING":
-            # AUTO always rebuilds so volume_type / padding changes apply.
-            if settings.volume_object == existing:
-                settings.volume_object = None
-            if existing is not None:
-                bpy.data.objects.remove(existing, do_unlink=True)
+        if settings.volume_object == existing:
+            settings.volume_object = None
+        if existing is not None:
+            bpy.data.objects.remove(existing, do_unlink=True)
 
         vol = volume.create_volume(
             splat_obj,
-            source=source,
+            source="AUTO",
             volume_type=settings.volume_type,
             padding=settings.padding,
             bounds_percentile=settings.bounds_percentile,
             name=VOLUME_NAME,
         )
-        if vol is not None:
-            settings.volume_object = vol
+        settings.volume_object = vol
         self.report({"INFO"}, "Capture volume ready")
         return {"FINISHED"}
 
@@ -63,6 +67,10 @@ class SPLATCAP_OT_generate_cameras(bpy.types.Operator):
         splat_obj = splat.find_splat(context, settings.splat_object)
         if splat_obj is None:
             self.report({"ERROR"}, "Pick the splat to capture in the Splat field")
+            return {"CANCELLED"}
+
+        if settings.volume_source == "EXISTING" and settings.volume_object is None:
+            self.report({"ERROR"}, "Pick the object to use as the capture volume")
             return {"CANCELLED"}
 
         vol = settings.volume_object or bpy.data.objects.get(VOLUME_NAME)

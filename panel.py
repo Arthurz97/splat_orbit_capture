@@ -30,8 +30,8 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         box = layout.box()
         box.label(text="Capture Volume", icon="MESH_CUBE")
         box.prop(s, "volume_source")
+        box.prop(s, "volume_type")
         if s.volume_source == "AUTO":
-            box.prop(s, "volume_type")
             box.prop(s, "padding")
             box.prop(s, "bounds_percentile")
         else:

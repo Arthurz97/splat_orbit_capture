@@ -154,15 +154,15 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         if not self._cameras:
             raise RuntimeError("No active cameras in SplatCapture_Cameras (generate cameras first)")
 
+        volume_obj = self._resolve_volume(settings, splat_obj)
+        sh_names = splat.sh_attribute_names(splat_obj)
+
         out_root = bpy.path.abspath(settings.output_dir or "//render/")
         self._out_dir = os.path.join(out_root, _timestamp())
         os.makedirs(self._out_dir, exist_ok=True)
 
-        volume_obj = self._resolve_volume(settings, splat_obj)
-        sh_names = splat.sh_attribute_names(splat_obj)
-
         if settings.clip_splats:
-            kind = self._volume_kind(volume_obj)
+            kind = self._volume_kind(volume_obj, settings)
             self._copy, _mod = gn_clip.make_clipped_copy(
                 splat_obj, volume_obj, sh_names, settings.diffuse_only, kind
             )
@@ -172,7 +172,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             hide_target = splat_obj
             if settings.diffuse_only and sh_names:
                 # diffuse-only still needs the SH strip; force the clip path
-                kind = self._volume_kind(volume_obj)
+                kind = self._volume_kind(volume_obj, settings)
                 self._copy, _mod = gn_clip.make_clipped_copy(
                     splat_obj, volume_obj, sh_names, True, kind
                 )
@@ -267,7 +267,9 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         _tag_redraw(context)
 
     def _resolve_volume(self, settings, splat_obj):
-        if settings.volume_source == "EXISTING" and settings.volume_object is not None:
+        if settings.volume_source == "EXISTING":
+            if settings.volume_object is None:
+                raise RuntimeError("Pick the object to use as the capture volume")
             return settings.volume_object
         name = "SplatCapture_Volume"
         existing = bpy.data.objects.get(name)
@@ -275,25 +277,19 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             return existing
         return volume.create_volume(
             splat_obj,
-            source=settings.volume_source,
+            source="AUTO",
             volume_type=settings.volume_type,
             padding=settings.padding,
             bounds_percentile=getattr(settings, "bounds_percentile", 0.1),
             name=name,
         )
 
-    def _volume_kind(self, volume_obj):
-        if volume_obj is None:
-            return "BOX"
-        kind = volume_obj.get("splat_capture_kind")
-        if kind:
-            return kind
-        if volume_obj.type == "MESH":
-            # guess from bounding size aspect
-            size = volume.volume_world_size(volume_obj)
-            # cannot know; default box
-            return "BOX"
-        return "BOX"
+    def _volume_kind(self, volume_obj, settings):
+        if volume_obj is not None:
+            kind = volume_obj.get("splat_capture_kind")
+            if kind:
+                return kind
+        return settings.volume_type
 
     # -- rendering ------------------------------------------------------- #
 
