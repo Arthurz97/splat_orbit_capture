@@ -61,6 +61,11 @@ BACKGROUND = [
     ("SOLID", "Solid", "Uniform background color"),
 ]
 
+FIT_PER_CAMERA_MODE = [
+    ("VOLUME", "Volume Box", "Fit each camera using the 8 corners of the capture volume"),
+    ("SPLAT_POINTS", "Splat Points", "Fit each camera using the actual splat points inside the volume"),
+]
+
 
 class SplatCaptureSettings(bpy.types.PropertyGroup):
     splat_object: bpy.props.PointerProperty(type=bpy.types.Object, poll=_splat_poll, name="Splat")
@@ -96,12 +101,18 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         default=0.9,
         min=0.4,
         max=5.0,
-        description="Framing scale around the capture volume (1.0 fits volume corners; below 1.0 zooms closer for irregular objects)",
+        description="Framing scale around the target bounds (~0.9 works well for Volume Box due to box corners/padding; use >= 1.05 for Splat Points because it fits directly to the real splat points)",
     )
     fit_per_camera: bpy.props.BoolProperty(
         name="Fit Per Camera",
         default=False,
         description="Compute framing distance individually for each camera instead of using one uniform distance for all views",
+    )
+    fit_per_camera_mode: bpy.props.EnumProperty(
+        name="Fit Mode",
+        items=FIT_PER_CAMERA_MODE,
+        default="VOLUME",
+        description="Geometry source used when Fit Per Camera is enabled",
     )
     lens: bpy.props.FloatProperty(name="Lens", default=50.0, min=1.0, max=300.0)
 

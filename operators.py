@@ -75,9 +75,16 @@ class SPLATCAP_OT_generate_cameras(bpy.types.Operator):
         size = volume.volume_world_size(vol)
         radius = size.length / 2.0
 
+        fit_points = None
+        if settings.fit_per_camera and settings.fit_per_camera_mode == "SPLAT_POINTS":
+            fit_points = splat.points_for_framing(
+                splat_obj, vol, clip_to_volume=settings.clip_splats
+            )
+
         made = cameras.generate_cameras(
             scene, settings, center, radius,
             corners=volume.volume_world_corners(vol),
+            fit_points=fit_points,
         )
         self.report({"INFO"}, f"Generated {len(made)} cameras")
         return {"FINISHED"}

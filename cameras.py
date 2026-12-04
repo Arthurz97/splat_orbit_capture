@@ -3,6 +3,7 @@
 import math
 
 import bpy
+import numpy as np
 from mathutils import Vector
 
 from .volume import volume_world_center, volume_world_size
@@ -149,6 +150,32 @@ def compute_framed_distance(directions, corners, center, fov_x, fov_y, margin, f
     return max(distance, 1e-4)
 
 
+def compute_framed_distance_points(directions, points, center, fov_x, fov_y, margin, fallback):
+    """Smallest uniform distance keeping all `points` inside every camera frustum."""
+    if points is None or len(points) == 0 or not directions:
+        return fallback
+    half_x = math.tan(fov_x / 2.0)
+    half_y = math.tan(fov_y / 2.0)
+    if half_x <= 1e-9 or half_y <= 1e-9:
+        return fallback
+
+    pts = np.asarray(points, dtype=np.float32)
+    p = pts - np.array(tuple(center), dtype=np.float32)
+    distance = 0.0
+    for direction in directions:
+        d = direction.normalized() if direction.length > 1e-9 else Vector((0.0, 0.0, 1.0))
+        right, up = _basis(d)
+        d_np = np.array(tuple(d), dtype=np.float32)
+        right_np = np.array(tuple(right), dtype=np.float32)
+        up_np = np.array(tuple(up), dtype=np.float32)
+        z_off = p @ d_np
+        dx = np.abs(p @ right_np)
+        dy = np.abs(p @ up_np)
+        need = z_off + np.maximum(dx * margin / half_x, dy * margin / half_y)
+        distance = max(distance, float(need.max()))
+    return max(distance, 1e-4)
+
+
 def auto_view_count(radius, distance, fov_rad, overlap, floor=8):
     """Camera count for ~uniform coverage.
 
@@ -279,7 +306,7 @@ def _make_camera(scene, coll, name, location, lens, target, shared_data=None, ra
     return cam
 
 
-def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, corners=None):
+def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, corners=None, fit_points=None):
     """Create a camera collection according to `settings.strategy`.
 
     `corners` (optional, world space): 8 volume corners used to fit distance
@@ -319,12 +346,23 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
     shared = bpy.data.cameras.get("SplatCapture_Lens") or bpy.data.cameras.new("SplatCapture_Lens")
     shared.sensor_fit = "AUTO"
     fit_per_camera = getattr(settings, "fit_per_camera", False)
+    fit_mode = getattr(settings, "fit_per_camera_mode", "VOLUME")
+    use_points = (
+        fit_per_camera
+        and fit_mode == "SPLAT_POINTS"
+        and fit_points is not None
+        and len(fit_points) > 0
+    )
 
     def add(name, location):
         cameras.append(_make_camera(scene, coll, name, location, lens, target, shared, radius))
         distances.append((Vector(location) - center).length)
 
     def framed(directions):
+        if use_points:
+            return compute_framed_distance_points(
+                directions, fit_points, center, fov_x, fov_y, margin, fallback_distance
+            )
         if corners:
             return compute_framed_distance(directions, corners, center, fov_x, fov_y, margin, fallback_distance)
         return fallback_distance
@@ -339,7 +377,7 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
         """Build directions for `count`, then refine the count from the real framed distance."""
         directions = build(count)
         distance = framed(directions)
-        if auto and corners:
+        if auto and (corners or use_points):
             refined = auto_view_count(radius, distance, min_fov, overlap)
             if refined != count:
                 directions = build(refined)

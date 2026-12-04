@@ -92,6 +92,8 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         if not simple:
             box.prop(s, "margin")
             box.prop(s, "fit_per_camera")
+            if s.fit_per_camera:
+                box.prop(s, "fit_per_camera_mode")
 
         if strategy != "MANUAL":
             box.prop(s, "lens")

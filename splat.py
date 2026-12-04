@@ -49,6 +49,33 @@ def sh_attribute_names(obj):
     return [a.name for a in obj.data.attributes if a.name.startswith("radiance:sh_")]
 
 
+def points_for_framing(obj, volume_obj=None, clip_to_volume=True):
+    """World-space splat positions used to fit cameras, optionally clipped to a volume.
+
+    Returns a float32 `(N, 3)` array, or `None` when no points survive so
+    callers can fall back to the volume box.
+    """
+    points = world_positions(obj).astype(np.float32)
+    if points.shape[0] == 0:
+        return None
+
+    if clip_to_volume and volume_obj is not None:
+        matrix = np.array(volume_obj.matrix_world.inverted(), dtype=np.float64)
+        local = points.astype(np.float64) @ matrix[:3, :3].T + matrix[:3, 3]
+        kind = volume_obj.get("splat_capture_kind", "BOX")
+        if kind == "SPHERE":
+            inside = np.linalg.norm(local, axis=1) < 0.5
+        elif kind == "CYLINDER":
+            inside = (np.linalg.norm(local[:, :2], axis=1) < 0.5) & (np.abs(local[:, 2]) < 0.5)
+        else:  # BOX
+            inside = np.all(np.abs(local) < 0.5, axis=1)
+        points = points[inside]
+        if points.shape[0] == 0:
+            return None
+
+    return points
+
+
 def robust_world_bounds(obj, percentile=1.0, margin=1.1):
     """Percentile-based bounds that ignore distant floaters."""
     world = world_positions(obj)
