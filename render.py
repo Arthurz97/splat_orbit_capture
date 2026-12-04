@@ -1,0 +1,351 @@
+"""Modal render operator for splat_orbit_capture."""
+
+import json
+import os
+import time
+
+import bpy
+
+from . import gn_clip, splat, volume
+
+REPORT_NAME = "capture_report.json"
+
+
+def _world_background_node(world):
+    if world is None or world.node_tree is None:
+        return None
+    for node in world.node_tree.nodes:
+        if node.bl_idname == "ShaderNodeBackground":
+            return node
+    return None
+
+
+def _world_bg_color(world):
+    node = _world_background_node(world)
+    if node is not None and "Color" in node.inputs:
+        return tuple(node.inputs["Color"].default_value)
+    return None
+
+
+def _apply_world_color(world, color):
+    rgba = (color[0], color[1], color[2], 1.0)
+    world.color = (color[0], color[1], color[2])
+    node = _world_background_node(world)
+    if node is not None and "Color" in node.inputs:
+        node.inputs["Color"].default_value = rgba
+
+
+def _restore_world_bg(world, color):
+    if color is None:
+        return
+    node = _world_background_node(world)
+    if node is not None and "Color" in node.inputs:
+        node.inputs["Color"].default_value = tuple(color)
+
+
+def _timestamp():
+    return time.strftime("%Y%m%d-%H%M%S")
+
+
+def _enabled_cameras(scene, name="SplatCapture_Cameras"):
+    coll = bpy.data.collections.get(name)
+    if coll is None:
+        return []
+    cams = [o for o in coll.objects if o.type == "CAMERA" and o.get("enabled", True)]
+    cams.sort(key=lambda o: o.name)
+    return cams
+
+
+class SPLATCAP_OT_render(bpy.types.Operator):
+    bl_idname = "splat_capture.render"
+    bl_label = "Render Capture Views"
+    bl_description = "Render one PNG per active capture camera (cancellable with ESC)"
+    bl_options = {"REGISTER"}
+
+    _timer = None
+
+    def invoke(self, context, event):
+        try:
+            self._prepare(context)
+        except Exception as exc:  # noqa: BLE001 - surface to UI
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        self._timer = context.window_manager.event_timer_add(0.05, window=context.window)
+        context.window_manager.modal_handler_add(self)
+        context.window_manager.progress_begin(0, len(self._cameras))
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        try:
+            self._prepare(context)
+        except Exception as exc:  # noqa: BLE001
+            self.report({"ERROR"}, str(exc))
+            return {"CANCELLED"}
+        for _ in range(len(self._cameras)):
+            self._render_next(context)
+        self._finish(context, cancelled=False)
+        return {"FINISHED"}
+
+    # -- setup ----------------------------------------------------------- #
+
+    def _prepare(self, context):
+        scene = context.scene
+        settings = scene.splat_capture
+
+        if not bpy.data.filepath:
+            raise RuntimeError("Save the .blend before rendering (output uses a // path)")
+
+        splat_obj = splat.find_splat(context, settings.splat_object)
+        if splat_obj is None:
+            raise RuntimeError("No Gaussian splat object in the scene")
+
+        out_root = bpy.path.abspath(settings.output_dir or "//render/")
+        self._out_dir = os.path.join(out_root, _timestamp())
+        os.makedirs(self._out_dir, exist_ok=True)
+
+        volume_obj = self._resolve_volume(settings, splat_obj)
+        sh_names = splat.sh_attribute_names(splat_obj)
+
+        if settings.clip_splats:
+            kind = self._volume_kind(volume_obj)
+            self._copy, _mod = gn_clip.make_clipped_copy(
+                splat_obj, volume_obj, sh_names, settings.diffuse_only, kind
+            )
+            hide_target = self._copy
+        else:
+            self._copy = None
+            hide_target = splat_obj
+            if settings.diffuse_only and sh_names:
+                # diffuse-only still needs the SH strip; force the clip path
+                kind = self._volume_kind(volume_obj)
+                self._copy, _mod = gn_clip.make_clipped_copy(
+                    splat_obj, volume_obj, sh_names, True, kind
+                )
+                hide_target = self._copy
+
+        self._hide_target = hide_target
+        self._original_splat = splat_obj
+
+        # snapshot scene state
+        self._snapshot = {
+            "camera": scene.camera,
+            "filepath": scene.render.filepath,
+            "engine": scene.render.engine,
+            "film_transparent": scene.render.film_transparent,
+            "res_x": scene.render.resolution_x,
+            "res_y": scene.render.resolution_y,
+            "res_pct": scene.render.resolution_percentage,
+            "use_compositing": scene.render.use_compositing,
+            "view_transform": scene.view_settings.view_transform,
+            "look": scene.view_settings.look,
+            "exposure": scene.view_settings.exposure,
+            "hide_render": {o.name: o.hide_render for o in scene.objects},
+            "world_color": tuple(scene.world.color) if scene.world else None,
+            "world_bg_color": _world_bg_color(scene.world),
+            "eevee_taa_render_samples": scene.eevee.taa_render_samples,
+            "cycles_samples": scene.cycles.samples if hasattr(scene, "cycles") else None,
+            "cycles_use_denoising": scene.cycles.use_denoising if hasattr(scene, "cycles") else None,
+        }
+
+        # scene.render settings
+        scene.render.engine = settings.engine
+        scene.render.resolution_x = settings.resolution_x
+        scene.render.resolution_y = settings.resolution_y
+        scene.render.resolution_percentage = 100
+        scene.render.film_transparent = settings.background == "ALPHA"
+        self._render_info = {
+            "engine": settings.engine,
+            "resolution": [settings.resolution_x, settings.resolution_y],
+            "background": settings.background,
+            "isolate_splat": settings.isolate_splat,
+            "diffuse_only": settings.diffuse_only,
+            "clip_splats": settings.clip_splats,
+        }
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.image_settings.color_mode = "RGBA"
+        scene.render.image_settings.color_depth = "8"
+        scene.render.image_settings.compression = 15
+        scene.render.use_motion_blur = False
+        scene.render.use_compositing = False
+
+        # render samples (+ no denoise for photogrammetry fidelity)
+        samples = getattr(settings, "samples", 64)
+        if settings.engine == "BLENDER_EEVEE":
+            scene.eevee.taa_render_samples = samples
+        elif settings.engine == "CYCLES" and hasattr(scene, "cycles"):
+            scene.cycles.samples = samples
+            scene.cycles.use_denoising = False
+        try:
+            scene.view_settings.view_transform = "Standard"
+            scene.view_settings.look = "None"
+            scene.view_settings.exposure = 0.0
+        except Exception:  # noqa: BLE001 - OCIO config may vary
+            pass
+
+        # world color for solid background (Blender 5.3 node-tree World)
+        if scene.world and settings.background == "SOLID":
+            _apply_world_color(scene.world, tuple(settings.bg_color))
+
+        # isolate splat
+        self._isolated = settings.isolate_splat
+        if settings.isolate_splat:
+            keep = {hide_target.name, "SplatCapture_Target"}
+            for obj in scene.objects:
+                if obj.type == "CAMERA":
+                    continue
+                obj.hide_render = obj.name not in keep
+            hide_target.hide_render = False
+
+        self._original_splat.hide_render = (hide_target != self._original_splat)
+
+        self._cameras = _enabled_cameras(scene)
+        if not self._cameras:
+            raise RuntimeError("No active cameras in SplatCapture_Cameras (generate cameras first)")
+        self._index = 0
+        self._rendered = 0
+        self._started = time.perf_counter()
+        self._timings = []
+        self._settings = settings
+
+        context.window_manager.progress_begin(0, len(self._cameras))
+
+    def _resolve_volume(self, settings, splat_obj):
+        if settings.volume_source == "EXISTING" and settings.volume_object is not None:
+            return settings.volume_object
+        name = "SplatCapture_Volume"
+        existing = bpy.data.objects.get(name)
+        if existing is not None:
+            return existing
+        return volume.create_volume(
+            splat_obj,
+            source=settings.volume_source,
+            volume_type=settings.volume_type,
+            padding=settings.padding,
+            name=name,
+        )
+
+    def _volume_kind(self, volume_obj):
+        if volume_obj is None:
+            return "BOX"
+        kind = volume_obj.get("splat_capture_kind")
+        if kind:
+            return kind
+        if volume_obj.type == "MESH":
+            # guess from bounding size aspect
+            size = volume.volume_world_size(volume_obj)
+            # cannot know; default box
+            return "BOX"
+        return "BOX"
+
+    # -- rendering ------------------------------------------------------- #
+
+    def _render_next(self, context):
+        scene = context.scene
+        cam = self._cameras[self._index]
+        scene.camera = cam
+        filename = f"view_{self._rendered + 1:04d}.png"
+        scene.render.filepath = os.path.join(self._out_dir, filename)
+        started = time.perf_counter()
+        bpy.ops.render.render(write_still=True)
+        self._timings.append(time.perf_counter() - started)
+        self._rendered += 1
+        self._index += 1
+        context.window_manager.progress_update(self._rendered)
+
+    # -- modal ----------------------------------------------------------- #
+
+    def modal(self, context, event):
+        if event.type in {"ESC", "RIGHTMOUSE"}:
+            self._finish(context, cancelled=True)
+            return {"CANCELLED"}
+
+        if event.type == "TIMER":
+            if self._index >= len(self._cameras):
+                self._finish(context, cancelled=False)
+                return {"FINISHED"}
+            try:
+                self._render_next(context)
+            except Exception as exc:  # noqa: BLE001
+                self.report({"ERROR"}, f"Render failed: {exc}")
+                self._finish(context, cancelled=True)
+                return {"CANCELLED"}
+
+        return {"PASS_THROUGH"}
+
+    # -- cleanup --------------------------------------------------------- #
+
+    def _finish(self, context, cancelled):
+        scene = context.scene
+        snap = self._snapshot
+
+        if self._timer is not None:
+            context.window_manager.event_timer_remove(self._timer)
+            self._timer = None
+        context.window_manager.progress_end()
+
+        scene.camera = snap["camera"]
+        scene.render.filepath = snap["filepath"]
+        scene.render.engine = snap["engine"]
+        scene.render.film_transparent = snap["film_transparent"]
+        scene.render.resolution_x = snap["res_x"]
+        scene.render.resolution_y = snap["res_y"]
+        scene.render.resolution_percentage = snap["res_pct"]
+        scene.render.use_compositing = snap["use_compositing"]
+        # restore samples
+        scene.eevee.taa_render_samples = snap["eevee_taa_render_samples"]
+        if hasattr(scene, "cycles") and snap.get("cycles_samples") is not None:
+            scene.cycles.samples = snap["cycles_samples"]
+            scene.cycles.use_denoising = snap["cycles_use_denoising"]
+        # restore world background
+        if scene.world:
+            if snap.get("world_color") is not None:
+                scene.world.color = snap["world_color"]
+            _restore_world_bg(scene.world, snap.get("world_bg_color"))
+        try:
+            scene.view_settings.view_transform = snap["view_transform"]
+            scene.view_settings.look = snap["look"]
+            scene.view_settings.exposure = snap["exposure"]
+        except Exception:  # noqa: BLE001
+            pass
+        for name, hidden in snap["hide_render"].items():
+            obj = bpy.data.objects.get(name)
+            if obj is not None:
+                obj.hide_render = hidden
+
+        # remove temporary clipped copy so no extra object remains
+        if getattr(self, "_copy", None) is not None:
+            try:
+                bpy.data.objects.remove(self._copy, do_unlink=True)
+            except Exception:  # noqa: BLE001 - already removed
+                pass
+            self._copy = None
+
+        if not cancelled:
+            self._write_report(scene)
+
+    def _write_report(self, scene):
+        settings = self._settings
+        elapsed = time.perf_counter() - self._started
+        timings = self._timings or [0.0]
+        report = {
+            "addon": "splat_orbit_capture",
+            "blender": bpy.app.version_string,
+            "timestamp": _timestamp(),
+            "cancelled": False,
+            "splat": self._original_splat.name,
+            "splat_points": splat.point_count(self._original_splat),
+            "clipped_copy": self._copy.name if self._copy else None,
+            "views_rendered": self._rendered,
+            "output_dir": self._out_dir,
+            "render": self._render_info,
+            "timing": {
+                "total_seconds": elapsed,
+                "seconds_per_view": timings,
+                "mean_seconds_per_view": sum(timings) / len(timings),
+            },
+        }
+        path = os.path.join(self._out_dir, REPORT_NAME)
+        with open(path, "w", encoding="utf-8") as handle:
+            json.dump(report, handle, indent=2)
+
+        self.report({"INFO"}, f"Rendered {self._rendered} views -> {self._out_dir}")

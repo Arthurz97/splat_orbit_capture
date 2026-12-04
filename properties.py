@@ -1,0 +1,121 @@
+"""Property definitions for splat_orbit_capture."""
+
+import bpy
+
+from .splat import is_splat
+
+
+def _splat_poll(_self, obj):
+    return is_splat(obj)
+
+
+def _sync_resolution_x(self, context):
+    scene = context.scene
+    scene.render.resolution_x = self.resolution_x
+    scene.render.resolution_percentage = 100
+
+
+def _sync_resolution_y(self, context):
+    scene = context.scene
+    scene.render.resolution_y = self.resolution_y
+    scene.render.resolution_percentage = 100
+
+
+def _curve_poll(_self, obj):
+    return obj.type == "CURVE"
+
+
+VOLUME_SOURCE = [
+    ("AUTO", "Auto", "Generate a wireframe volume from splat bounds"),
+    ("EXISTING", "Existing Object", "Use an existing empty or mesh as the volume"),
+]
+
+VOLUME_TYPE = [
+    ("BOX", "Box", "Box volume"),
+    ("SPHERE", "Sphere", "Sphere / ellipsoid volume"),
+    ("CYLINDER", "Cylinder", "Cylinder volume"),
+]
+
+STRATEGY = [
+    ("SPHERE", "Sphere", "Cameras on a full sphere"),
+    ("ORBIT", "Orbit", "Single ring around the volume"),
+    ("DOME", "Dome", "Upper hemisphere rings"),
+    ("GRID", "Grid", "Top-down grid for large scenes"),
+    ("CURVE", "Curve", "Cameras along a curve path"),
+    ("MANUAL", "Manual", "Only render cameras you place"),
+]
+
+SPHERE_MODE = [
+    ("RINGS", "Fixed Intervals", "Discrete rings; N = per_ring x rings (+2 poles)"),
+    ("FIBONACCI", "Fibonacci", "Uniform golden-spiral; any count"),
+    ("CUBE_SHELL", "Cube Shell", "Cube-sphere shells; fixed counts"),
+]
+
+ENGINE = [
+    ("BLENDER_EEVEE", "EEVEE", "Fast, recommended for splats"),
+    ("CYCLES", "Cycles", "Slower, no denoise; usually unnecessary for splats"),
+]
+
+BACKGROUND = [
+    ("ALPHA", "Transparent", "RGBA output, usable as photogrammetry mask"),
+    ("SOLID", "Solid", "Uniform background color"),
+]
+
+
+class SplatCaptureSettings(bpy.types.PropertyGroup):
+    splat_object: bpy.props.PointerProperty(type=bpy.types.Object, poll=_splat_poll, name="Splat")
+
+    volume_source: bpy.props.EnumProperty(name="Volume Source", items=VOLUME_SOURCE, default="AUTO")
+    volume_type: bpy.props.EnumProperty(name="Volume Type", items=VOLUME_TYPE, default="BOX")
+    volume_object: bpy.props.PointerProperty(type=bpy.types.Object, name="Volume Object")
+    padding: bpy.props.FloatProperty(name="Padding", default=1.1, min=1.0, max=4.0)
+    clip_splats: bpy.props.BoolProperty(name="Clip Splats", default=True)
+    diffuse_only: bpy.props.BoolProperty(name="Diffuse Only", default=True, description="Remove view-dependent SH bands")
+
+    strategy: bpy.props.EnumProperty(name="Strategy", items=STRATEGY, default="SPHERE")
+    sphere_mode: bpy.props.EnumProperty(name="Sphere Mode", items=SPHERE_MODE, default="RINGS")
+    rings: bpy.props.IntProperty(name="Rings", default=5, min=1, max=1000)
+    per_ring: bpy.props.IntProperty(name="Per Ring", default=24, min=3, max=360)
+    add_poles: bpy.props.BoolProperty(name="Add Poles", default=False)
+    stagger_rings: bpy.props.BoolProperty(name="Stagger Rings", default=False, description="Offset odd rings by half an azimuth step")
+    shells: bpy.props.IntProperty(name="Shells", default=1, min=1, max=50)
+    views_auto: bpy.props.BoolProperty(name="Auto Views", default=True)
+    views: bpy.props.IntProperty(name="Views", default=120, min=1, max=10000)
+    overlap: bpy.props.FloatProperty(name="Overlap", default=0.7, min=0.0, max=0.95)
+    elevation_limit: bpy.props.FloatProperty(name="Elevation Limit", default=80.0, min=0.0, max=89.9)
+    orbit_elevation: bpy.props.FloatProperty(name="Orbit Elevation", default=15.0, min=-89.0, max=89.0)
+    margin: bpy.props.FloatProperty(name="Margin", default=1.15, min=1.0, max=5.0)
+    lens: bpy.props.FloatProperty(name="Lens", default=50.0, min=1.0, max=300.0)
+
+    curve_object: bpy.props.PointerProperty(type=bpy.types.Object, poll=_curve_poll, name="Curve Object")
+    curve_samples: bpy.props.IntProperty(name="Curve Samples", default=60, min=1, max=10000)
+    curve_offset: bpy.props.FloatProperty(name="Curve Offset", default=0.0)
+    curve_trim_start: bpy.props.FloatProperty(name="Trim Start", default=0.0, min=0.0, max=1.0)
+    curve_trim_end: bpy.props.FloatProperty(name="Trim End", default=1.0, min=0.0, max=1.0)
+
+    grid_pass: bpy.props.EnumProperty(
+        name="Grid Pass",
+        items=[("SINGLE", "Single", "Nadir only"), ("DOUBLE", "Double", "Nadir + oblique")],
+        default="DOUBLE",
+    )
+    grid_tilt: bpy.props.FloatProperty(name="Grid Tilt", default=35.0, min=0.0, max=80.0)
+    grid_altitude: bpy.props.FloatProperty(name="Grid Altitude", default=0.0, min=0.0)
+
+    engine: bpy.props.EnumProperty(name="Engine", items=ENGINE, default="BLENDER_EEVEE")
+    background: bpy.props.EnumProperty(name="Background", items=BACKGROUND, default="ALPHA")
+    bg_color: bpy.props.FloatVectorProperty(name="Background Color", subtype="COLOR", default=(0.18, 0.18, 0.18), min=0.0, max=1.0)
+    resolution_x: bpy.props.IntProperty(name="Resolution X", default=1024, min=16, max=8192, update=_sync_resolution_x)
+    resolution_y: bpy.props.IntProperty(name="Resolution Y", default=1024, min=16, max=8192, update=_sync_resolution_y)
+    samples: bpy.props.IntProperty(name="Samples", default=64, min=1, max=4096, description="Render samples per view")
+    isolate_splat: bpy.props.BoolProperty(name="Isolate Splat", default=True)
+    output_dir: bpy.props.StringProperty(name="Output", subtype="DIR_PATH", default="//render/")
+
+
+def register():
+    bpy.utils.register_class(SplatCaptureSettings)
+    bpy.types.Scene.splat_capture = bpy.props.PointerProperty(type=SplatCaptureSettings)
+
+
+def unregister():
+    del bpy.types.Scene.splat_capture
+    bpy.utils.unregister_class(SplatCaptureSettings)

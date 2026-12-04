@@ -1,0 +1,142 @@
+"""Viewport panel for splat_orbit_capture."""
+
+import bpy
+
+from . import cameras
+
+CAMERA_COLLECTION = cameras.CAMERA_COLLECTION
+
+
+class SPLATCAP_PT_panel(bpy.types.Panel):
+    bl_label = "Splat Capture"
+    bl_idname = "SPLATCAP_PT_panel"
+    bl_space_type = "VIEW_3D"
+    bl_region_type = "UI"
+    bl_category = "Splat Capture"
+
+    def draw(self, context):
+        layout = self.layout
+        scene = context.scene
+        s = scene.splat_capture
+
+        row = layout.row()
+        row.prop(s, "splat_object")
+
+        # --- capture volume ---
+        box = layout.box()
+        box.label(text="Capture Volume", icon="MESH_CUBE")
+        box.prop(s, "volume_source")
+        if s.volume_source == "AUTO":
+            box.prop(s, "volume_type")
+            box.prop(s, "padding")
+        else:
+            box.prop(s, "volume_object")
+        row = box.row(align=True)
+        row.prop(s, "clip_splats", toggle=True)
+        row.prop(s, "diffuse_only", toggle=True)
+        box.operator("splat_capture.create_volume", icon="CUBE")
+
+        # --- cameras ---
+        box = layout.box()
+        box.label(text="Cameras", icon="CAMERA_DATA")
+        box.prop(s, "strategy")
+
+        strategy = s.strategy
+        discrete = False
+        sphere_fibonacci = False
+
+        if strategy == "SPHERE":
+            box.prop(s, "sphere_mode")
+            if s.sphere_mode == "RINGS":
+                discrete = True
+                sub = box.box()
+                sub.label(text="Fixed Intervals")
+                sub.prop(s, "rings")
+                sub.prop(s, "per_ring")
+                sub.prop(s, "add_poles")
+                sub.prop(s, "stagger_rings")
+                n = s.per_ring * s.rings + (2 if s.add_poles else 0)
+                sub.label(text=f"N cameras = {n}")
+            elif s.sphere_mode == "CUBE_SHELL":
+                discrete = True
+                box.prop(s, "shells")
+            else:  # FIBONACCI
+                sphere_fibonacci = True
+                box.prop(s, "views_auto")
+                if s.views_auto:
+                    box.prop(s, "overlap")
+                else:
+                    box.prop(s, "views")
+
+        simple = strategy in {"MANUAL", "CURVE", "GRID"}
+
+        # views_auto / views / overlap: only where camera count is derived.
+        if not simple and not discrete and strategy != "SPHERE":
+            box.prop(s, "views_auto")
+            if s.views_auto:
+                box.prop(s, "overlap")
+            else:
+                box.prop(s, "views")
+
+        # elevation_limit: only where it shapes the rig; hidden for MANUAL/CURVE/GRID.
+        if not simple:
+            if not (strategy == "SPHERE" and s.sphere_mode not in {"RINGS", "FIBONACCI"}):
+                if strategy != "ORBIT":
+                    box.prop(s, "elevation_limit")
+
+        if strategy == "ORBIT":
+            box.prop(s, "orbit_elevation")
+
+        # margin: hidden for MANUAL/CURVE/GRID per strategy simplicity.
+        if not simple:
+            box.prop(s, "margin")
+
+        if strategy != "MANUAL":
+            box.prop(s, "lens")
+
+        if s.strategy == "CURVE":
+            sub = box.box()
+            sub.label(text="Curve Path")
+            sub.prop(s, "curve_object", text="Curve")
+            sub.prop(s, "curve_samples")
+            sub.prop(s, "curve_offset")
+            row = sub.row(align=True)
+            row.prop(s, "curve_trim_start")
+            row.prop(s, "curve_trim_end")
+        elif s.strategy == "GRID":
+            sub = box.box()
+            sub.label(text="Grid")
+            sub.prop(s, "grid_pass")
+            sub.prop(s, "grid_tilt")
+            sub.prop(s, "grid_altitude")
+
+        coll = bpy.data.collections.get(CAMERA_COLLECTION)
+        active = sum(1 for o in coll.objects if o.type == "CAMERA" and o.get("enabled", True)) if coll else 0
+        total = len([o for o in coll.objects if o.type == "CAMERA"]) if coll else 0
+        box.label(text=f"Cameras: {active} active / {total}")
+
+        row = box.row(align=True)
+        row.operator("splat_capture.generate_cameras", icon="OUTLINER_OB_CAMERA")
+        row.operator("splat_capture.add_camera_from_view", icon="ADD", text="")
+        row.operator("splat_capture.clear_cameras", icon="TRASH", text="")
+
+        # --- render ---
+        box = layout.box()
+        box.label(text="Render", icon="RENDER_STILL")
+        box.prop(s, "engine")
+        box.prop(s, "background")
+        if s.background == "SOLID":
+            box.prop(s, "bg_color")
+        row = box.row(align=True)
+        row.prop(s, "resolution_x")
+        row.prop(s, "resolution_y")
+        box.prop(s, "samples")
+        box.prop(s, "isolate_splat")
+        box.prop(s, "output_dir")
+        box.operator("splat_capture.render", icon="RENDER_STILL")
+
+        if not bpy.data.filepath:
+            layout.label(text="Save the .blend first", icon="ERROR")
+
+
+CLASSES = [SPLATCAP_PT_panel]

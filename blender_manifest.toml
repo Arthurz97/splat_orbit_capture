@@ -1,0 +1,9 @@
+schema_version = "1.0.0"
+id = "splat_orbit_capture"
+name = "Splat Orbit Capture"
+tagline = "Render orbit and grid views of Gaussian splats for photogrammetry"
+version = "1.0.0"
+maintainer = "Splat Orbit Capture"
+type = "add-on"
+license = ["SPDX:GPL-3.0-or-later"]
+blender_version_min = "5.3.0"
