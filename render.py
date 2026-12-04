@@ -88,6 +88,35 @@ class SPLATCAP_OT_render(bpy.types.Operator):
 
     # -- setup ----------------------------------------------------------- #
 
+    def _apply_render_settings(self, scene, config):
+        """Apply the frozen capture settings (re-applied before every frame)."""
+        scene.render.engine = config["engine"]
+        scene.render.resolution_x = config["res_x"]
+        scene.render.resolution_y = config["res_y"]
+        scene.render.resolution_percentage = 100
+        scene.render.film_transparent = config["background"] == "ALPHA"
+        scene.render.image_settings.file_format = "PNG"
+        scene.render.image_settings.color_mode = "RGBA"
+        scene.render.image_settings.color_depth = "8"
+        scene.render.image_settings.compression = 15
+        scene.render.use_motion_blur = False
+        scene.render.use_compositing = False
+
+        # render samples (+ no denoise for photogrammetry fidelity)
+        samples = config["samples"]
+        if config["engine"] == "BLENDER_EEVEE":
+            scene.eevee.taa_render_samples = samples
+        elif config["engine"] == "CYCLES" and hasattr(scene, "cycles"):
+            scene.cycles.samples = samples
+            scene.cycles.use_denoising = False
+
+        try:
+            scene.view_settings.view_transform = "Standard"
+            scene.view_settings.look = "None"
+            scene.view_settings.exposure = 0.0
+        except Exception:  # noqa: BLE001 - OCIO config may vary
+            pass
+
     def _prepare(self, context):
         scene = context.scene
         settings = scene.splat_capture
@@ -159,12 +188,16 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "cycles_use_denoising": scene.cycles.use_denoising if hasattr(scene, "cycles") else None,
         }
 
-        # scene.render settings
-        scene.render.engine = settings.engine
-        scene.render.resolution_x = settings.resolution_x
-        scene.render.resolution_y = settings.resolution_y
-        scene.render.resolution_percentage = 100
-        scene.render.film_transparent = settings.background == "ALPHA"
+        # scene.render settings: freeze the config so mid-batch edits cannot leak in
+        self._render_config = {
+            "engine": settings.engine,
+            "res_x": settings.resolution_x,
+            "res_y": settings.resolution_y,
+            "background": settings.background,
+            "samples": getattr(settings, "samples", 64),
+        }
+        self._apply_render_settings(scene, self._render_config)
+
         self._render_info = {
             "engine": settings.engine,
             "resolution": [settings.resolution_x, settings.resolution_y],
@@ -182,27 +215,6 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "fit_per_camera_mode": getattr(settings, "fit_per_camera_mode", "VOLUME"),
             "camera_count": len(self._cameras),
         }
-        scene.render.image_settings.file_format = "PNG"
-        scene.render.image_settings.color_mode = "RGBA"
-        scene.render.image_settings.color_depth = "8"
-        scene.render.image_settings.compression = 15
-        scene.render.use_motion_blur = False
-        scene.render.use_compositing = False
-
-        # render samples (+ no denoise for photogrammetry fidelity)
-        samples = getattr(settings, "samples", 64)
-        if settings.engine == "BLENDER_EEVEE":
-            scene.eevee.taa_render_samples = samples
-        elif settings.engine == "CYCLES" and hasattr(scene, "cycles"):
-            scene.cycles.samples = samples
-            scene.cycles.use_denoising = False
-        try:
-            scene.view_settings.view_transform = "Standard"
-            scene.view_settings.look = "None"
-            scene.view_settings.exposure = 0.0
-        except Exception:  # noqa: BLE001 - OCIO config may vary
-            pass
-
         # world color for solid background (Blender 5.3 node-tree World)
         if scene.world and settings.background == "SOLID":
             _apply_world_color(scene.world, tuple(settings.bg_color))
@@ -263,6 +275,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
 
     def _render_next(self, context):
         scene = context.scene
+        self._apply_render_settings(scene, self._render_config)
         cam = self._cameras[self._index]
         scene.camera = cam
         filename = f"view_{self._rendered + 1:04d}.png"
