@@ -66,6 +66,18 @@ FIT_PER_CAMERA_MODE = [
     ("SPLAT_POINTS", "Splat Points", "Fit each camera using the actual splat points inside the volume"),
 ]
 
+PASS_MODE = [
+    ("FLAT", "Flat", "Remove the SH bands: consistent color across views. Good for geometry, also usable as texture"),
+    ("LIT", "Lit", "Keep the SH bands: view-dependent color. Best for texture"),
+    ("BOTH", "Both", "Render Flat and Lit in two passes"),
+]
+
+MASK_PASS = [
+    ("FLAT", "Flat", "Write the masks only in the Flat folder"),
+    ("LIT", "Lit", "Write the masks only in the Lit folder"),
+    ("BOTH", "Both", "Write the masks in both folders"),
+]
+
 
 class SplatCaptureSettings(bpy.types.PropertyGroup):
     splat_object: bpy.props.PointerProperty(
@@ -111,7 +123,6 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         default=True,
         description="Render only the splat points inside the capture volume",
     )
-    diffuse_only: bpy.props.BoolProperty(name="Diffuse Only", default=True, description="Remove view-dependent SH bands")
 
     strategy: bpy.props.EnumProperty(
         name="Strategy",
@@ -300,6 +311,18 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         min=0.0,
         max=1.0,
         description="Discard coverage at or below this value from the color and from the mask (0.0 keeps every covered pixel)",
+    )
+    pass_mode: bpy.props.EnumProperty(
+        name="Passes",
+        items=PASS_MODE,
+        default="FLAT",
+        description="Which appearance passes the capture batch renders",
+    )
+    mask_pass: bpy.props.EnumProperty(
+        name="Masks in",
+        items=MASK_PASS,
+        default="FLAT",
+        description="Which pass writes the .mask.png files (Both mode only)",
     )
     resolution_x: bpy.props.IntProperty(
         name="Resolution X",

@@ -113,7 +113,7 @@ def _build_clip_group(name, volume_obj, sh_names, volume_kind="BOX"):
     return group
 
 
-def make_clipped_copy(splat, volume, sh_names, diffuse_only, volume_kind="BOX", suffix=CLIP_SUFFIX):
+def make_clipped_copy(splat, volume, sh_names, strip_sh, volume_kind="BOX", suffix=CLIP_SUFFIX):
     """Duplicate `splat` sharing the same data-block and add a clip modifier."""
     copy_name = splat.name + suffix
 
@@ -141,7 +141,7 @@ def make_clipped_copy(splat, volume, sh_names, diffuse_only, volume_kind="BOX", 
     old = bpy.data.node_groups.get(group_name)
     if old is not None:
         bpy.data.node_groups.remove(old)
-    group = _build_clip_group(group_name, volume, sh_names if diffuse_only else [], volume_kind)
+    group = _build_clip_group(group_name, volume, sh_names if strip_sh else [], volume_kind)
 
     modifier = copy.modifiers.new("SplatCaptureClip", "NODES")
     modifier.node_group = group

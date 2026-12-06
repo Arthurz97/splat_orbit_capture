@@ -2,7 +2,7 @@
 
 import bpy
 
-from . import cameras, progress, volume
+from . import cameras, compositor, progress, volume
 
 CAMERA_COLLECTION = cameras.CAMERA_COLLECTION
 
@@ -38,7 +38,6 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
             box.prop(s, "volume_object")
         row = box.row(align=True)
         row.prop(s, "clip_splats", toggle=True)
-        row.prop(s, "diffuse_only", toggle=True)
         box.operator("splat_capture.create_volume", icon="CUBE")
 
         # --- cameras ---
@@ -151,6 +150,13 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         else:
             box.prop(s, "export_masks_alpha")
         box.prop(s, "alpha_threshold")
+        box.label(text="Passes")
+        row = box.row(align=True)
+        row.prop(s, "pass_mode", expand=True)
+        if s.pass_mode == "BOTH" and compositor.masks_enabled(s):
+            box.label(text="Masks in")
+            row = box.row(align=True)
+            row.prop(s, "mask_pass", expand=True)
         row = box.row(align=True)
         row.prop(s, "resolution_x")
         row.prop(s, "resolution_y")

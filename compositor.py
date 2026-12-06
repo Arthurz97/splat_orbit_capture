@@ -24,11 +24,17 @@ def masks_enabled(settings):
     return bool(getattr(settings, attr, False))
 
 
-def is_needed(settings):
-    """Return True when the capture batch has to go through the compositor."""
+def is_needed(settings, export_mask=None):
+    """Return True when a render pass has to go through the compositor.
+
+    ``export_mask`` overrides the background master when a pass decides on its
+    own whether it writes a mask (Both mode); ``None`` falls back to the master.
+    """
     if float(getattr(settings, "alpha_threshold", 0.0)) > 0.0:
         return True
-    return masks_enabled(settings)
+    if export_mask is None:
+        export_mask = masks_enabled(settings)
+    return bool(export_mask)
 
 
 class CompositorSetup:
