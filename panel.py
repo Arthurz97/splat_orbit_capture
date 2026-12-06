@@ -44,10 +44,18 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         # --- cameras ---
         box = layout.box()
         box.label(text="Cameras", icon="CAMERA_DATA")
-        if s.volume_object is None and bpy.data.objects.get(volume.VOLUME_NAME) is None:
+        # Mirror the volume validation in SPLATCAP_OT_generate_cameras: EXISTING
+        # needs the picker, AUTO accepts the picker or the named volume.
+        if s.volume_source == "EXISTING":
+            missing = s.volume_object is None
+            hint = "Pick the object to use as the capture volume"
+        else:
+            missing = s.volume_object is None and bpy.data.objects.get(volume.VOLUME_NAME) is None
+            hint = "Create the capture volume first"
+        if missing:
             warn = box.row()
             warn.alert = True
-            warn.label(text="Create the capture volume first", icon="ERROR")
+            warn.label(text=hint, icon="ERROR")
         box.prop(s, "strategy")
 
         strategy = s.strategy
