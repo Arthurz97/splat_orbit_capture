@@ -67,13 +67,12 @@ class SPLATCAP_OT_generate_cameras(bpy.types.Operator):
             self.report({"ERROR"}, "Pick the splat to capture in the Splat field")
             return {"CANCELLED"}
 
-        if settings.volume_source == "EXISTING" and settings.volume_object is None:
-            self.report({"ERROR"}, "Pick the object to use as the capture volume")
-            return {"CANCELLED"}
-
-        vol = settings.volume_object or bpy.data.objects.get(volume.VOLUME_NAME)
+        vol = volume.active_volume(settings)
         if vol is None:
-            self.report({"ERROR"}, "Create the capture volume first (Create Capture Volume)")
+            if settings.volume_source == "EXISTING":
+                self.report({"ERROR"}, "Pick the object to use as the capture volume")
+            else:
+                self.report({"ERROR"}, "Create the capture volume first (Create Capture Volume)")
             return {"CANCELLED"}
 
         center = volume.volume_world_center(vol)

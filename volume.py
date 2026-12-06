@@ -6,6 +6,17 @@ from mathutils import Vector
 VOLUME_NAME = "SplatCapture_Volume"
 
 
+def active_volume(settings):
+    """The capture volume in use for the current source, or None.
+
+    EXISTING uses the explicit pick (the only mode where the picker is visible);
+    AUTO uses the object created by Create Capture Volume.
+    """
+    if settings.volume_source == "EXISTING":
+        return settings.volume_object
+    return bpy.data.objects.get(VOLUME_NAME)
+
+
 def volume_world_corners(obj):
     """The 8 corners of `obj.bound_box` transformed to world space."""
     if obj is None or not obj.bound_box:

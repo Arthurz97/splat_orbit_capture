@@ -291,14 +291,12 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         _tag_redraw(context)
 
     def _resolve_volume(self, settings):
+        volume_obj = volume.active_volume(settings)
+        if volume_obj is not None:
+            return volume_obj
         if settings.volume_source == "EXISTING":
-            if settings.volume_object is None:
-                raise RuntimeError("Pick the object to use as the capture volume")
-            return settings.volume_object
-        existing = bpy.data.objects.get(volume.VOLUME_NAME)
-        if existing is None:
-            raise RuntimeError("Create the capture volume first (Create Capture Volume)")
-        return existing
+            raise RuntimeError("Pick the object to use as the capture volume")
+        raise RuntimeError("Create the capture volume first (Create Capture Volume)")
 
     def _volume_kind(self, volume_obj, settings):
         if volume_obj is not None:
