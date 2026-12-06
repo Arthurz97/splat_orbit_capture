@@ -134,14 +134,23 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         scene.render.image_settings.compression = 15
         scene.render.use_motion_blur = False
         scene.render.use_compositing = self._use_compositor
-        if self._use_compositor:
-            # Dithering would turn the binary mask into 1/254 grays.
-            scene.render.dither_intensity = 0.0
+        # Deterministic capture output: no dithering (it would also turn the
+        # binary mask into 1/254 grays), no burned-in stamp, no border/crop,
+        # and never route the frame through the sequencer.
+        scene.render.dither_intensity = 0.0
+        scene.render.use_stamp = False
+        scene.render.use_border = False
+        scene.render.use_crop_to_border = False
+        scene.render.use_sequencer = False
 
         # render samples (+ no denoise for photogrammetry fidelity)
         samples = config["samples"]
         if config["engine"] == "BLENDER_EEVEE":
             scene.eevee.taa_render_samples = samples
+            # Splat capture does not need shadow maps or screen-space
+            # raytracing: both only cost GPU time and add view-dependent light.
+            scene.eevee.use_shadows = False
+            scene.eevee.use_raytracing = False
         elif config["engine"] == "CYCLES" and hasattr(scene, "cycles"):
             scene.cycles.samples = samples
             scene.cycles.use_denoising = False
@@ -212,6 +221,10 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "use_compositing": scene.render.use_compositing,
             "use_lock_interface": scene.render.use_lock_interface,
             "dither_intensity": scene.render.dither_intensity,
+            "use_stamp": scene.render.use_stamp,
+            "use_border": scene.render.use_border,
+            "use_crop_to_border": scene.render.use_crop_to_border,
+            "use_sequencer": scene.render.use_sequencer,
             "image_format": scene.render.image_settings.file_format,
             "image_color_mode": scene.render.image_settings.color_mode,
             "image_color_depth": scene.render.image_settings.color_depth,
@@ -224,6 +237,8 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "world_color": tuple(scene.world.color) if scene.world else None,
             "world_bg_color": _world_bg_color(scene.world),
             "eevee_taa_render_samples": scene.eevee.taa_render_samples,
+            "eevee_use_shadows": scene.eevee.use_shadows,
+            "eevee_use_raytracing": scene.eevee.use_raytracing,
             "cycles_samples": scene.cycles.samples if hasattr(scene, "cycles") else None,
             "cycles_use_denoising": scene.cycles.use_denoising if hasattr(scene, "cycles") else None,
         }
@@ -479,6 +494,10 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         scene.render.use_compositing = snap["use_compositing"]
         scene.render.use_lock_interface = snap["use_lock_interface"]
         scene.render.dither_intensity = snap["dither_intensity"]
+        scene.render.use_stamp = snap["use_stamp"]
+        scene.render.use_border = snap["use_border"]
+        scene.render.use_crop_to_border = snap["use_crop_to_border"]
+        scene.render.use_sequencer = snap["use_sequencer"]
         # restore image output settings (file_format first: it clamps the others)
         scene.render.image_settings.file_format = snap["image_format"]
         scene.render.image_settings.color_mode = snap["image_color_mode"]
@@ -487,6 +506,8 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         scene.render.use_motion_blur = snap["use_motion_blur"]
         # restore samples
         scene.eevee.taa_render_samples = snap["eevee_taa_render_samples"]
+        scene.eevee.use_shadows = snap["eevee_use_shadows"]
+        scene.eevee.use_raytracing = snap["eevee_use_raytracing"]
         if hasattr(scene, "cycles") and snap.get("cycles_samples") is not None:
             scene.cycles.samples = snap["cycles_samples"]
             scene.cycles.use_denoising = snap["cycles_use_denoising"]
