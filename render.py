@@ -157,8 +157,13 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         if not self._cameras:
             raise RuntimeError("No active cameras in SplatCapture_Cameras (generate cameras first)")
 
-        volume_obj = self._resolve_volume(settings, splat_obj)
+        # The volume is only needed when the splat is clipped: either Clip Splats
+        # is on, or Diffuse Only has to strip the SH bands.
         sh_names = splat.sh_attribute_names(splat_obj)
+        needs_volume = bool(settings.clip_splats) or (
+            bool(settings.diffuse_only) and bool(sh_names)
+        )
+        volume_obj = self._resolve_volume(settings) if needs_volume else None
 
         out_root = bpy.path.abspath(settings.output_dir or "//render/")
         self._out_dir = os.path.join(out_root, _timestamp())
@@ -285,23 +290,15 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         _set_status(context, f"Rendering 0/{len(self._cameras)} | ESC to cancel")
         _tag_redraw(context)
 
-    def _resolve_volume(self, settings, splat_obj):
+    def _resolve_volume(self, settings):
         if settings.volume_source == "EXISTING":
             if settings.volume_object is None:
                 raise RuntimeError("Pick the object to use as the capture volume")
             return settings.volume_object
-        name = volume.VOLUME_NAME
-        existing = bpy.data.objects.get(name)
-        if existing is not None:
-            return existing
-        return volume.create_volume(
-            splat_obj,
-            source="AUTO",
-            volume_type=settings.volume_type,
-            padding=settings.padding,
-            bounds_percentile=getattr(settings, "bounds_percentile", 0.1),
-            name=name,
-        )
+        existing = bpy.data.objects.get(volume.VOLUME_NAME)
+        if existing is None:
+            raise RuntimeError("Create the capture volume first (Create Capture Volume)")
+        return existing
 
     def _volume_kind(self, volume_obj, settings):
         if volume_obj is not None:
