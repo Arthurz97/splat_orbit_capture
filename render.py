@@ -6,7 +6,7 @@ import time
 
 import bpy
 
-from . import gn_clip, progress, splat, volume
+from . import compositor, gn_clip, progress, splat, volume
 
 REPORT_NAME = "capture_report.json"
 
@@ -115,13 +115,16 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         scene.render.resolution_x = config["res_x"]
         scene.render.resolution_y = config["res_y"]
         scene.render.resolution_percentage = 100
-        scene.render.film_transparent = config["background"] == "ALPHA"
+        scene.render.film_transparent = config["background"] == "ALPHA" or self._use_compositor
         scene.render.image_settings.file_format = "PNG"
         scene.render.image_settings.color_mode = "RGBA"
         scene.render.image_settings.color_depth = "8"
         scene.render.image_settings.compression = 15
         scene.render.use_motion_blur = False
-        scene.render.use_compositing = False
+        scene.render.use_compositing = self._use_compositor
+        if self._use_compositor:
+            # Dithering would turn the binary mask into 1/254 grays.
+            scene.render.dither_intensity = 0.0
 
         # render samples (+ no denoise for photogrammetry fidelity)
         samples = config["samples"]
@@ -193,6 +196,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "res_pct": scene.render.resolution_percentage,
             "use_compositing": scene.render.use_compositing,
             "use_lock_interface": scene.render.use_lock_interface,
+            "dither_intensity": scene.render.dither_intensity,
             "image_format": scene.render.image_settings.file_format,
             "image_color_mode": scene.render.image_settings.color_mode,
             "image_color_depth": scene.render.image_settings.color_depth,
@@ -217,6 +221,8 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "background": settings.background,
             "samples": getattr(settings, "samples", 64),
         }
+        self._use_compositor = compositor.is_needed(settings)
+        self._comp = None
         self._apply_render_settings(scene, self._render_config)
 
         self._render_info = {
@@ -234,11 +240,24 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "samples": getattr(settings, "samples", 64),
             "fit_per_camera": getattr(settings, "fit_per_camera", False),
             "fit_per_camera_mode": getattr(settings, "fit_per_camera_mode", "VOLUME"),
+            "alpha_threshold": float(getattr(settings, "alpha_threshold", 0.0)),
+            "export_masks": bool(getattr(settings, "export_masks", False)),
+            "compositor": self._use_compositor,
             "camera_count": len(self._cameras),
         }
         # world color for solid background (Blender 5.3 node-tree World)
         if scene.world and settings.background == "SOLID":
             _apply_world_color(scene.world, tuple(settings.bg_color))
+
+        if self._use_compositor:
+            self._comp = compositor.build(
+                scene,
+                background=settings.background,
+                bg_color=tuple(settings.bg_color),
+                threshold=float(getattr(settings, "alpha_threshold", 0.0)),
+                export_mask=settings.background == "SOLID"
+                and bool(getattr(settings, "export_masks", False)),
+            )
 
         # isolate splat
         self._isolated = settings.isolate_splat
@@ -298,8 +317,11 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         self._apply_render_settings(scene, self._render_config)
         cam = self._cameras[self._index]
         scene.camera = cam
-        filename = f"view_{self._rendered + 1:04d}.png"
+        stem = f"view_{self._rendered + 1:04d}"
+        filename = f"{stem}.png"
         scene.render.filepath = os.path.join(self._out_dir, filename)
+        if self._comp is not None:
+            compositor.set_mask_target(self._comp, self._out_dir, stem)
         started = time.perf_counter()
         bpy.ops.render.render(write_still=True)
         self._timings.append(time.perf_counter() - started)
@@ -356,6 +378,9 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         scene.render.resolution_percentage = snap["res_pct"]
         scene.render.use_compositing = snap["use_compositing"]
         scene.render.use_lock_interface = snap["use_lock_interface"]
+        scene.render.dither_intensity = snap["dither_intensity"]
+        compositor.remove(scene, getattr(self, "_comp", None))
+        self._comp = None
         # restore image output settings (file_format first: it clamps the others)
         scene.render.image_settings.file_format = snap["image_format"]
         scene.render.image_settings.color_mode = snap["image_color_mode"]

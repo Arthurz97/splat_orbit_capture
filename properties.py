@@ -284,6 +284,18 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         max=1.0,
         description="Background color used when Background is Solid",
     )
+    export_masks: bpy.props.BoolProperty(
+        name="Export Masks",
+        default=True,
+        description="Write a binary .mask.png next to each Solid view (white = splat, black = background)",
+    )
+    alpha_threshold: bpy.props.FloatProperty(
+        name="Alpha Threshold",
+        default=0.0,
+        min=0.0,
+        max=1.0,
+        description="Discard coverage at or below this value from the color and from the mask (0.0 keeps every covered pixel)",
+    )
     resolution_x: bpy.props.IntProperty(
         name="Resolution X",
         default=1024,
