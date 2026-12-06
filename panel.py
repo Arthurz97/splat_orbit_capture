@@ -147,7 +147,9 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         box.prop(s, "background")
         if s.background == "SOLID":
             box.prop(s, "bg_color")
-            box.prop(s, "export_masks")
+            box.prop(s, "export_masks_solid")
+        else:
+            box.prop(s, "export_masks_alpha")
         box.prop(s, "alpha_threshold")
         row = box.row(align=True)
         row.prop(s, "resolution_x")

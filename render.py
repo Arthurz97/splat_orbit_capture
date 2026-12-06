@@ -246,7 +246,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "fit_per_camera": getattr(settings, "fit_per_camera", False),
             "fit_per_camera_mode": getattr(settings, "fit_per_camera_mode", "VOLUME"),
             "alpha_threshold": float(getattr(settings, "alpha_threshold", 0.0)),
-            "export_masks": bool(getattr(settings, "export_masks", False)),
+            "export_masks": compositor.masks_enabled(settings),
             "compositor": self._use_compositor,
             "camera_count": len(self._cameras),
         }
@@ -260,8 +260,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
                 background=settings.background,
                 bg_color=tuple(settings.bg_color),
                 threshold=float(getattr(settings, "alpha_threshold", 0.0)),
-                export_mask=settings.background == "SOLID"
-                and bool(getattr(settings, "export_masks", False)),
+                export_mask=compositor.masks_enabled(settings),
             )
 
         # isolate splat

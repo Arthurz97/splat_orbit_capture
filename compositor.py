@@ -2,9 +2,9 @@
 
 The effect is built only while a capture batch needs it:
 
-* ``SOLID`` + ``export_masks`` needs a transparent render so the mask can be
-  taken from the render coverage; the solid color is composed back with an
-  ``Alpha Over`` node.
+* ``export_masks_solid`` / ``export_masks_alpha`` need a transparent render so
+  the mask can be taken from the render coverage; in ``SOLID`` the solid color
+  is composed back with an ``Alpha Over`` node.
 * ``alpha_threshold`` above zero needs the same coverage to discard faint
   splat pixels before saving the color image.
 
@@ -18,11 +18,17 @@ GROUP_NAME = "SplatCapture_Compositor"
 MASK_ITEM_NAME = "mask"
 
 
+def masks_enabled(settings):
+    """Whether the active background mode writes a .mask.png."""
+    attr = "export_masks_solid" if settings.background == "SOLID" else "export_masks_alpha"
+    return bool(getattr(settings, attr, False))
+
+
 def is_needed(settings):
     """Return True when the capture batch has to go through the compositor."""
     if float(getattr(settings, "alpha_threshold", 0.0)) > 0.0:
         return True
-    return settings.background == "SOLID" and bool(getattr(settings, "export_masks", False))
+    return masks_enabled(settings)
 
 
 class CompositorSetup:
