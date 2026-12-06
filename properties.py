@@ -127,7 +127,7 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     )
     rings: bpy.props.IntProperty(
         name="Rings",
-        default=5,
+        default=11,
         min=1,
         max=1000,
         description="Number of rings evenly spread between -Elevation Limit and +Elevation Limit",
@@ -141,10 +141,10 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     )
     add_poles: bpy.props.BoolProperty(
         name="Add Poles",
-        default=False,
+        default=True,
         description="Add one camera at the top pole and one at the bottom pole",
     )
-    stagger_rings: bpy.props.BoolProperty(name="Stagger Rings", default=False, description="Offset odd rings by half an azimuth step")
+    stagger_rings: bpy.props.BoolProperty(name="Stagger Rings", default=True, description="Offset odd rings by half an azimuth step")
     shells: bpy.props.IntProperty(
         name="Shells",
         default=1,
@@ -187,20 +187,20 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     )
     margin: bpy.props.FloatProperty(
         name="Margin",
-        default=0.9,
+        default=1.05,
         min=0.4,
         max=5.0,
         description="Framing scale around the target bounds (~0.9 works well for Volume Box due to box corners/padding; use >= 1.05 for Splat Points because it fits directly to the real splat points)",
     )
     fit_per_camera: bpy.props.BoolProperty(
         name="Fit Per Camera",
-        default=False,
+        default=True,
         description="Compute framing distance individually for each camera instead of using one uniform distance for all views",
     )
     fit_per_camera_mode: bpy.props.EnumProperty(
         name="Fit Mode",
         items=FIT_PER_CAMERA_MODE,
-        default="VOLUME",
+        default="SPLAT_POINTS",
         description="Geometry source used when Fit Per Camera is enabled",
     )
     lens: bpy.props.FloatProperty(
@@ -273,7 +273,7 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     background: bpy.props.EnumProperty(
         name="Background",
         items=BACKGROUND,
-        default="ALPHA",
+        default="SOLID",
         description="Output background: transparent alpha or a solid color",
     )
     bg_color: bpy.props.FloatVectorProperty(
@@ -298,7 +298,7 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     )
     resolution_x: bpy.props.IntProperty(
         name="Resolution X",
-        default=1024,
+        default=2048,
         min=16,
         max=8192,
         update=_sync_resolution_x,
@@ -306,7 +306,7 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     )
     resolution_y: bpy.props.IntProperty(
         name="Resolution Y",
-        default=1024,
+        default=2048,
         min=16,
         max=8192,
         update=_sync_resolution_y,
