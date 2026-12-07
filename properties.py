@@ -211,8 +211,8 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     )
     fit_per_camera: bpy.props.BoolProperty(
         name="Fit Per Camera",
-        default=True,
-        description="Compute framing distance individually for each camera instead of using one uniform distance for all views",
+        default=False,
+        description="Compute framing distance individually for each camera instead of using one uniform distance for all views; slower to generate",
     )
     fit_per_camera_mode: bpy.props.EnumProperty(
         name="Fit Mode",
