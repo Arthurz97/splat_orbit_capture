@@ -37,18 +37,17 @@ VOLUME_TYPE = [
 ]
 
 STRATEGY = [
-    ("SPHERE", "Sphere", "Cameras on a full sphere"),
+    ("SPHERE", "Sphere", "Cameras on a sphere, optionally restricted to an elevation band"),
     ("ORBIT", "Orbit", "Single ring around the volume"),
-    ("DOME", "Dome", "Upper hemisphere rings"),
     ("GRID", "Grid", "Top-down grid for large scenes"),
     ("CURVE", "Curve", "Cameras along a curve path"),
     ("MANUAL", "Manual", "Only render cameras you place"),
 ]
 
 SPHERE_MODE = [
-    ("RINGS", "Fixed Intervals", "Discrete rings; N = per_ring x rings (+2 poles)"),
+    ("RINGS", "Fixed Intervals", "Discrete rings; N = per_ring x rings (+ poles)"),
     ("FIBONACCI", "Fibonacci", "Uniform golden-spiral; any count"),
-    ("CUBE_SHELL", "Cube Shell", "Cube-sphere shells; fixed counts"),
+    ("CUBE_SHELL", "Cube Shell", "Cube-sphere shells; fixed counts (a cut band keeps the matching half)"),
 ]
 
 ENGINE = [
@@ -141,7 +140,7 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         default=11,
         min=1,
         max=1000,
-        description="Number of rings evenly spread between -Elevation Limit and +Elevation Limit",
+        description="Number of rings evenly spread between Elevation Min and Elevation Max",
     )
     per_ring: bpy.props.IntProperty(
         name="Per Ring",
@@ -153,7 +152,7 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
     add_poles: bpy.props.BoolProperty(
         name="Add Poles",
         default=True,
-        description="Add one camera at the top pole and one at the bottom pole",
+        description="Add a camera at the top and bottom poles; with a cut elevation range only the poles the range reaches are added",
     )
     stagger_rings: bpy.props.BoolProperty(name="Stagger Rings", default=True, description="Offset odd rings by half an azimuth step")
     shells: bpy.props.IntProperty(
@@ -182,12 +181,19 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         max=0.95,
         description="Frame overlap between neighboring views; higher values add more cameras",
     )
+    elevation_min: bpy.props.FloatProperty(
+        name="Elevation Min",
+        default=-80.0,
+        min=-89.9,
+        max=0.0,
+        description="Lowest camera elevation (0 = horizon, negative = below); keep it at -Elevation Max for a full sphere",
+    )
     elevation_limit: bpy.props.FloatProperty(
-        name="Elevation Limit",
+        name="Elevation Max",
         default=80.0,
         min=0.0,
         max=89.9,
-        description="Maximum camera elevation above the horizon, in degrees",
+        description="Highest camera elevation above the horizon, in degrees",
     )
     orbit_elevation: bpy.props.FloatProperty(
         name="Orbit Elevation",

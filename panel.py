@@ -59,9 +59,9 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
 
         strategy = s.strategy
         discrete = False
-        sphere_fibonacci = False
 
-        if strategy == "SPHERE":
+        sphere_like = strategy == "SPHERE"
+        if sphere_like:
             box.prop(s, "sphere_mode")
             if s.sphere_mode == "RINGS":
                 discrete = True
@@ -71,13 +71,12 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
                 sub.prop(s, "per_ring")
                 sub.prop(s, "add_poles")
                 sub.prop(s, "stagger_rings")
-                n = s.per_ring * s.rings + (2 if s.add_poles else 0)
+                n = cameras.rings_camera_count(s)
                 sub.label(text=f"N cameras = {n}")
             elif s.sphere_mode == "CUBE_SHELL":
                 discrete = True
                 box.prop(s, "shells")
             else:  # FIBONACCI
-                sphere_fibonacci = True
                 box.prop(s, "views_auto")
                 if s.views_auto:
                     box.prop(s, "overlap")
@@ -87,18 +86,17 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         simple = strategy in {"MANUAL", "CURVE", "GRID"}
 
         # views_auto / views / overlap: only where camera count is derived.
-        if not simple and not discrete and strategy != "SPHERE":
+        if not simple and not discrete and not sphere_like:
             box.prop(s, "views_auto")
             if s.views_auto:
                 box.prop(s, "overlap")
             else:
                 box.prop(s, "views")
 
-        # elevation_limit: only where it shapes the rig; hidden for MANUAL/CURVE/GRID.
-        if not simple:
-            if not (strategy == "SPHERE" and s.sphere_mode not in {"RINGS", "FIBONACCI"}):
-                if strategy != "ORBIT":
-                    box.prop(s, "elevation_limit")
+        # Elevation band: Sphere only; hidden for MANUAL/CURVE/GRID and ORBIT.
+        if not simple and strategy != "ORBIT":
+            box.prop(s, "elevation_min")
+            box.prop(s, "elevation_limit")
 
         if strategy == "ORBIT":
             box.prop(s, "orbit_elevation")

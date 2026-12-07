@@ -25,18 +25,30 @@ def _ring(azimuth_count, elevation_deg, distance):
     return pts
 
 
-def rings_positions(per_ring, rings, elevation_limit_deg, add_poles, distance, stagger_rings=False):
-    """Discrete rings: `per_ring` cameras per ring, `rings` rings in [-lim, +lim].
+def rings_positions(
+    per_ring,
+    rings,
+    elev_min_deg,
+    elev_max_deg,
+    add_top_pole,
+    add_bottom_pole,
+    distance,
+    stagger_rings=False,
+):
+    """Discrete rings evenly spread between `elev_min_deg` and `elev_max_deg`.
 
-    `stagger_rings` offsets odd rings by exactly half an azimuth step.
+    `stagger_rings` offsets odd rings by exactly half an azimuth step. The caller
+    decides which poles to add, so a hemisphere never gets a camera below the
+    horizon.
     """
-    lim = math.radians(elevation_limit_deg)
+    lo = math.radians(elev_min_deg)
+    hi = math.radians(elev_max_deg)
     pts = []
     if rings == 1:
-        elevations = [0.0]
+        elevations = [(lo + hi) * 0.5]
     else:
-        step = (2.0 * lim) / (rings - 1)
-        elevations = [-lim + step * i for i in range(rings)]
+        step = (hi - lo) / (rings - 1)
+        elevations = [lo + step * i for i in range(rings)]
 
     for ring_index, el in enumerate(elevations):
         az_offset = (ring_index % 2) * (math.pi / max(per_ring, 1)) if stagger_rings else 0.0
@@ -48,15 +60,60 @@ def rings_positions(per_ring, rings, elevation_limit_deg, add_poles, distance, s
                 math.sin(el),
             )) * distance)
 
-    if add_poles:
-        eps = 1e-5
+    eps = 1e-5
+    if add_top_pole:
         pts.append(Vector((eps, 0.0, 1.0)).normalized() * distance)
+    if add_bottom_pole:
         pts.append(Vector((eps, 0.0, -1.0)).normalized() * distance)
     return pts
 
 
-def cube_shell_positions(shells, distance):
-    """Cube-sphere: surface points of a k-cube projected onto the sphere."""
+def elevation_range(settings):
+    """Elevation bounds in degrees for the sphere elevation band."""
+    max_deg = float(settings.elevation_limit)
+    min_deg = float(settings.elevation_min)
+    if min_deg > max_deg:
+        min_deg = max_deg
+    return min_deg, max_deg
+
+
+def _pole_flags(settings, min_deg, max_deg):
+    """Add a pole only on the sides the elevation band actually reaches.
+
+    A band above the horizon gets the top pole only, a band below gets the
+    bottom pole only, and the full sphere gets both.
+    """
+    if not settings.add_poles:
+        return False, False
+    return max_deg > 1e-6, min_deg < -1e-6
+
+
+def rings_camera_count(settings):
+    min_deg, max_deg = elevation_range(settings)
+    top, bottom = _pole_flags(settings, min_deg, max_deg)
+    return settings.per_ring * settings.rings + int(top) + int(bottom)
+
+
+def _cube_bounds(settings, min_deg, max_deg):
+    """Cube-shell filter: cut only a hemisphere the band excludes.
+
+    A band that crosses the horizon keeps the full shell; an upper or lower
+    band keeps that half of the shell.
+    """
+    if min_deg >= -1e-6 and max_deg > 1e-6:  # upper hemisphere
+        return math.sin(math.radians(min_deg)), None
+    if max_deg <= 1e-6 and min_deg < -1e-6:  # lower hemisphere
+        return None, math.sin(math.radians(max_deg))
+    return None, None
+
+
+def cube_shell_positions(shells, distance, z_min=None, z_max=None):
+    """Cube-sphere: surface points of a k-cube projected onto the sphere.
+
+    `z_min` / `z_max` (unit-sphere Z) optionally clip the shell to an elevation
+    band; `None` keeps that side untouched. Clipping a cube shell leaves gaps
+    near the cut, so it is an approximation of a cut sphere.
+    """
     k = max(1, int(shells))
     raw = set()
     for i in range(-k, k + 1):
@@ -68,6 +125,7 @@ def cube_shell_positions(shells, distance):
             raw.add((k, i, j))
             raw.add((-k, i, j))
 
+    eps = 1e-6
     pts = []
     seen = set()
     for p in raw:
@@ -75,6 +133,10 @@ def cube_shell_positions(shells, distance):
         if length <= 1e-9:
             continue
         n = (round(p[0] / length, 6), round(p[1] / length, 6), round(p[2] / length, 6))
+        if z_min is not None and n[2] < z_min - eps:
+            continue
+        if z_max is not None and n[2] > z_max + eps:
+            continue
         if n in seen:
             continue
         seen.add(n)
@@ -88,18 +150,20 @@ def sphere_camera_count(settings):
         return None
     mode = getattr(settings, "sphere_mode", "RINGS")
     if mode == "RINGS":
-        return settings.per_ring * settings.rings + (2 if settings.add_poles else 0)
+        return rings_camera_count(settings)
     if mode == "CUBE_SHELL":
-        return len(cube_shell_positions(settings.shells, 1.0))
+        z_min, z_max = _cube_bounds(settings, *elevation_range(settings))
+        return len(cube_shell_positions(settings.shells, 1.0, z_min, z_max))
     return None
 
 
-def sphere_positions(count, elevation_limit_deg, distance):
-    """`count` Fibonacci-spiral points, `z` uniform inside +-sin(limit)."""
+def sphere_positions(count, elev_min_deg, elev_max_deg, distance):
+    """`count` Fibonacci-spiral points, `z` uniform inside the elevation band."""
     count = max(1, int(count))
-    limit = math.radians(elevation_limit_deg)
-    z_max = max(-1.0, min(1.0, math.sin(limit)))
-    z_min = -z_max
+    z_min = math.sin(math.radians(elev_min_deg))
+    z_max = math.sin(math.radians(elev_max_deg))
+    if z_min > z_max:
+        z_min = z_max
     phi = math.pi * (3.0 - math.sqrt(5.0))
     pts = []
     for i in range(count):
@@ -389,18 +453,21 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
 
     if strategy == "SPHERE":
         mode = getattr(settings, "sphere_mode", "RINGS")
+        min_deg, max_deg = elevation_range(settings)
         if mode == "RINGS":
+            top, bottom = _pole_flags(settings, min_deg, max_deg)
             directions = rings_positions(
-                settings.per_ring, settings.rings, settings.elevation_limit,
-                settings.add_poles, 1.0, settings.stagger_rings,
+                settings.per_ring, settings.rings, min_deg, max_deg,
+                top, bottom, 1.0, settings.stagger_rings,
             )
             distance = framed(directions)
         elif mode == "CUBE_SHELL":
-            directions = cube_shell_positions(settings.shells, 1.0)
+            z_min, z_max = _cube_bounds(settings, min_deg, max_deg)
+            directions = cube_shell_positions(settings.shells, 1.0, z_min, z_max)
             distance = framed(directions)
         else:  # FIBONACCI
             directions, distance = fitted(
-                lambda n: sphere_positions(n, settings.elevation_limit, 1.0),
+                lambda n: sphere_positions(n, min_deg, max_deg, 1.0),
                 initial_count(),
             )
         for i, direction in enumerate(directions):
@@ -411,20 +478,6 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
             lambda n: _ring(n, settings.orbit_elevation, 1.0),
             initial_count(),
         )
-        for i, direction in enumerate(directions):
-            add(f"cam_{i + 1:04d}", place(direction, distance))
-
-    elif strategy == "DOME":
-        def dome_directions(count):
-            per_ring = max(4, int(count * 0.5))
-            rings = [0.0, settings.elevation_limit * 0.5, settings.elevation_limit]
-            directions = []
-            for ring_index, elevation in enumerate(rings):
-                n = per_ring if ring_index > 0 else max(per_ring, count - per_ring * (len(rings) - 1))
-                directions.extend(_ring(n, elevation, 1.0))
-            return directions
-
-        directions, distance = fitted(dome_directions, initial_count())
         for i, direction in enumerate(directions):
             add(f"cam_{i + 1:04d}", place(direction, distance))
 
