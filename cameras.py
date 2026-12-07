@@ -6,8 +6,6 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-from .volume import volume_world_center, volume_world_size
-
 CAMERA_COLLECTION = "SplatCapture_Cameras"
 TARGET_NAME = "SplatCapture_Target"
 

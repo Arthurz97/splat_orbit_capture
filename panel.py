@@ -39,12 +39,15 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         row = box.row(align=True)
         row.prop(s, "clip_splats", toggle=True)
         box.operator("splat_capture.create_volume", icon="CUBE")
+        vol = volume.active_volume(s)
+        if vol is not None and vol.get("splat_capture_helper"):
+            box.operator("splat_capture.refit_volume", icon="FILE_REFRESH")
 
         # --- cameras ---
         box = layout.box()
         box.label(text="Cameras", icon="CAMERA_DATA")
         # Same rule as the operators: EXISTING uses the picker, AUTO the named volume.
-        if volume.active_volume(s) is None:
+        if vol is None:
             warn = box.row()
             warn.alert = True
             warn.label(

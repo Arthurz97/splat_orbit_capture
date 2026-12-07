@@ -27,13 +27,8 @@ class SPLATCAP_OT_create_volume(bpy.types.Operator):
             self.report({"INFO"}, f"Using {settings.volume_object.name} as capture volume")
             return {"FINISHED"}
 
-        # AUTO always rebuilds so volume_type / padding changes apply.
-        existing = bpy.data.objects.get(volume.VOLUME_NAME)
-        if settings.volume_object == existing:
-            settings.volume_object = None
-        if existing is not None:
-            bpy.data.objects.remove(existing, do_unlink=True)
-
+        # AUTO always refits so volume_type / padding changes apply; the rotation
+        # of an existing volume is preserved.
         vol = volume.create_volume(
             splat_obj,
             source="AUTO",
@@ -44,6 +39,32 @@ class SPLATCAP_OT_create_volume(bpy.types.Operator):
         )
         settings.volume_object = vol
         self.report({"INFO"}, "Capture volume ready")
+        return {"FINISHED"}
+
+
+class SPLATCAP_OT_refit_volume(bpy.types.Operator):
+    bl_idname = "splat_capture.refit_volume"
+    bl_label = "Refit Volume"
+    bl_description = "Recenter and resize the generated capture volume using its current rotation"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        settings = context.scene.splat_capture
+        splat_obj = splat.find_splat(context, settings.splat_object)
+        if splat_obj is None:
+            self.report({"ERROR"}, "Pick the splat to capture in the Splat field")
+            return {"CANCELLED"}
+
+        vol = volume.active_volume(settings)
+        if vol is None:
+            self.report({"ERROR"}, "Create the capture volume first (Create Capture Volume)")
+            return {"CANCELLED"}
+        if not vol.get("splat_capture_helper"):
+            self.report({"ERROR"}, "Refit only works on the generated capture volume")
+            return {"CANCELLED"}
+
+        volume.fit_volume(vol, splat_obj, settings.padding, settings.bounds_percentile)
+        self.report({"INFO"}, "Capture volume refit")
         return {"FINISHED"}
 
 
@@ -76,8 +97,7 @@ class SPLATCAP_OT_generate_cameras(bpy.types.Operator):
             return {"CANCELLED"}
 
         center = volume.volume_world_center(vol)
-        size = volume.volume_world_size(vol)
-        radius = size.length / 2.0
+        radius = volume.volume_radius(vol)
 
         fit_points = None
         if settings.fit_per_camera and settings.fit_per_camera_mode == "SPLAT_POINTS":
@@ -142,6 +162,7 @@ class SPLATCAP_OT_clear_cameras(bpy.types.Operator):
 
 CLASSES = [
     SPLATCAP_OT_create_volume,
+    SPLATCAP_OT_refit_volume,
     SPLATCAP_OT_generate_cameras,
     SPLATCAP_OT_add_camera_from_view,
     SPLATCAP_OT_clear_cameras,

@@ -1,9 +1,11 @@
 """Capture volume creation for splat_orbit_capture."""
 
 import bpy
-from mathutils import Vector
+import numpy as np
+from mathutils import Quaternion, Vector
 
 VOLUME_NAME = "SplatCapture_Volume"
+KIND_BY_TYPE = {"BOX": "BOX", "SPHERE": "SPHERE", "CYLINDER": "CYLINDER"}
 
 
 def active_volume(settings):
@@ -24,16 +26,6 @@ def volume_world_corners(obj):
     return [obj.matrix_world @ Vector(c) for c in obj.bound_box]
 
 
-def volume_world_size(obj):
-    """World-space bounding size of any object."""
-    if not obj or not obj.bound_box:
-        return Vector((1.0, 1.0, 1.0))
-    corners = [obj.matrix_world @ Vector(c) for c in obj.bound_box]
-    lo = Vector((min(c.x for c in corners), min(c.y for c in corners), min(c.z for c in corners)))
-    hi = Vector((max(c.x for c in corners), max(c.y for c in corners), max(c.z for c in corners)))
-    return hi - lo
-
-
 def volume_world_center(obj):
     if not obj or not obj.bound_box:
         return Vector((0.0, 0.0, 0.0))
@@ -41,45 +33,101 @@ def volume_world_center(obj):
     return (sum(corners, Vector((0.0, 0.0, 0.0))) / len(corners))
 
 
-def create_volume(splat_obj, source="AUTO", volume_type="BOX", padding=1.1, bounds_percentile=0.1, name=VOLUME_NAME):
-    """Create a wireframe mesh volume object (regenerated; `EXISTING` is untouched)."""
-    from .splat import robust_world_bounds
+def volume_radius(obj):
+    """Half-diagonal of the volume in its own frame.
 
+    Using the object dimensions (scale included, rotation excluded) keeps the
+    framing distance tied to the real volume instead of its world AABB, which
+    grows when the volume is rotated.
+    """
+    if obj is None:
+        return 0.0
+    return obj.dimensions.length / 2.0
+
+
+def world_rotation(obj):
+    """World rotation of `obj` (no location or scale), identity when missing."""
+    if obj is None:
+        return Quaternion()
+    return obj.matrix_world.to_quaternion()
+
+
+def fit_volume(obj, splat_obj, padding=1.1, bounds_percentile=0.1):
+    """Recenter and resize `obj` to the splat, measured along its own rotation.
+
+    The splat points are expressed in the volume frame, so a rotated volume
+    wraps a tilted object tightly instead of falling back to its world box.
+    """
+    from .splat import world_positions
+
+    if obj is None or splat_obj is None:
+        return obj
+
+    # A rotation set just before this call is only reflected in matrix_world
+    # after a depsgraph update.
+    bpy.context.view_layer.update()
+
+    rotation = world_rotation(obj)
+    reference = obj.matrix_world.translation.copy()
+    world = world_positions(splat_obj)
+    if world.shape[0] == 0:
+        obj.location = reference
+        obj.scale = (1.0, 1.0, 1.0)
+        bpy.context.view_layer.update()
+        return obj
+
+    matrix = np.array(rotation.to_matrix(), dtype=np.float64)
+    local = (world - np.array(reference, dtype=np.float64)) @ matrix
+    lo = np.percentile(local, bounds_percentile, axis=0)
+    hi = np.percentile(local, 100.0 - bounds_percentile, axis=0)
+    center = (lo + hi) / 2.0
+    size = np.maximum(hi - lo, 1e-4) * padding
+
+    obj.location = reference + rotation @ Vector(tuple(center))
+    obj.scale = tuple(float(v) for v in size)
+    bpy.context.view_layer.update()
+    return obj
+
+
+def _add_primitive(kind):
+    """Add the unit primitive matching `kind` (origin at the geometric center)."""
+    if kind == "SPHERE":
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5)
+    elif kind == "CYLINDER":
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.5, depth=1.0)
+    else:  # BOX
+        bpy.ops.mesh.primitive_cube_add(size=1.0)
+    return bpy.context.object
+
+
+def create_volume(splat_obj, source="AUTO", volume_type="BOX", padding=1.1, bounds_percentile=0.1, name=VOLUME_NAME):
+    """Create or rebuild the wireframe capture volume (regenerated; `EXISTING` is untouched).
+
+    A generated volume keeps its rotation: rebuilding only refits center and
+    size, so a volume rotated to match the object survives Create and Refit.
+    """
     if source == "EXISTING":
         return None
 
-    # Rebuilding a generated volume must apply new volume_type / padding.
+    kind = KIND_BY_TYPE.get(volume_type, "BOX")
     existing = bpy.data.objects.get(name)
-    if existing is not None:
-        bpy.data.objects.remove(existing, do_unlink=True)
+    rotation = world_rotation(existing)
 
-    # padding is applied once here; robust_world_bounds must not also pad.
-    lo, hi = robust_world_bounds(splat_obj, percentile=bounds_percentile, margin=1.0)
-    center = (lo + hi) / 2.0
-    size = hi - lo
+    if existing is not None and existing.get("splat_capture_kind") == kind:
+        obj = existing
+    else:
+        if existing is not None:
+            bpy.data.objects.remove(existing, do_unlink=True)
+        obj = _add_primitive(kind)
 
-    size = Vector((max(size.x, 1e-4), max(size.y, 1e-4), max(size.z, 1e-4))) * padding
-
-    if volume_type == "SPHERE":
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, location=tuple(center))
-        obj = bpy.context.object
-        obj.scale = tuple(size)
-    elif volume_type == "CYLINDER":
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.5, depth=1.0, location=tuple(center))
-        obj = bpy.context.object
-        obj.scale = tuple(size)
-    else:  # BOX
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=tuple(center))
-        obj = bpy.context.object
-        obj.scale = tuple(size)
-
+    obj.rotation_mode = "XYZ"
+    obj.rotation_euler = rotation.to_euler()
     obj.name = name
     obj.display_type = "WIRE"
     obj.hide_render = True
     obj.show_in_front = True
     obj.hide_select = False
     obj["splat_capture_helper"] = True
-    obj["splat_capture_kind"] = "SPHERE" if volume_type == "SPHERE" else ("CYLINDER" if volume_type == "CYLINDER" else "BOX")
-    # Push the new scale to the depsgraph so matrix_world is valid immediately.
-    bpy.context.view_layer.update()
-    return obj
+    obj["splat_capture_kind"] = kind
+
+    return fit_volume(obj, splat_obj, padding, bounds_percentile)

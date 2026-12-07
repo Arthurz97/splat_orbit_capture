@@ -8,6 +8,7 @@ __all__ = ["register", "unregister"]
 
 _CLASSES = (
     operators.SPLATCAP_OT_create_volume,
+    operators.SPLATCAP_OT_refit_volume,
     operators.SPLATCAP_OT_generate_cameras,
     operators.SPLATCAP_OT_add_camera_from_view,
     operators.SPLATCAP_OT_clear_cameras,
