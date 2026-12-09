@@ -75,6 +75,15 @@ def elevation_range(settings):
     return min_deg, max_deg
 
 
+def fibonacci_elevation_range(settings):
+    """Elevation bounds for the Fibonacci spiral (its own defaults: +-89.9)."""
+    max_deg = float(settings.fibonacci_elevation_limit)
+    min_deg = float(settings.fibonacci_elevation_min)
+    if min_deg > max_deg:
+        min_deg = max_deg
+    return min_deg, max_deg
+
+
 def _pole_flags(settings, min_deg, max_deg):
     """Add a pole only on the sides the elevation band actually reaches.
 
@@ -464,8 +473,9 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
             directions = cube_shell_positions(settings.shells, 1.0, z_min, z_max)
             distance = framed(directions)
         else:  # FIBONACCI
+            fib_min, fib_max = fibonacci_elevation_range(settings)
             directions, distance = fitted(
-                lambda n: sphere_positions(n, min_deg, max_deg, 1.0),
+                lambda n: sphere_positions(n, fib_min, fib_max, 1.0),
                 initial_count(),
             )
         for i, direction in enumerate(directions):

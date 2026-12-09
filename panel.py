@@ -97,9 +97,14 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
                 box.prop(s, "views")
 
         # Elevation band: Sphere only; hidden for MANUAL/CURVE/GRID and ORBIT.
+        # Fibonacci has its own band because it has no pole camera.
         if not simple and strategy != "ORBIT":
-            box.prop(s, "elevation_min")
-            box.prop(s, "elevation_limit")
+            if sphere_like and s.sphere_mode == "FIBONACCI":
+                box.prop(s, "fibonacci_elevation_min")
+                box.prop(s, "fibonacci_elevation_limit")
+            else:
+                box.prop(s, "elevation_min")
+                box.prop(s, "elevation_limit")
 
         if strategy == "ORBIT":
             box.prop(s, "orbit_elevation")

@@ -195,6 +195,20 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         max=89.9,
         description="Highest camera elevation above the horizon, in degrees",
     )
+    fibonacci_elevation_min: bpy.props.FloatProperty(
+        name="Elevation Min",
+        default=-89.9,
+        min=-89.9,
+        max=0.0,
+        description="Lowest Fibonacci camera elevation (0 = horizon, negative = below); with Auto Views off, set it to -Elevation Max to reach the pole (Fibonacci has no pole camera)",
+    )
+    fibonacci_elevation_limit: bpy.props.FloatProperty(
+        name="Elevation Max",
+        default=89.9,
+        min=0.0,
+        max=89.9,
+        description="Highest Fibonacci camera elevation above the horizon, in degrees; Fibonacci has no pole camera, so 89.9 reaches the pole",
+    )
     orbit_elevation: bpy.props.FloatProperty(
         name="Orbit Elevation",
         default=15.0,
