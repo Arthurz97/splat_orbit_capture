@@ -167,6 +167,7 @@ class SPLATCAP_PT_panel(bpy.types.Panel):
         row.prop(s, "resolution_x")
         row.prop(s, "resolution_y")
         box.prop(s, "samples")
+        box.prop(s, "color_depth")
         box.prop(s, "isolate_splat")
         box.prop(s, "output_dir")
         state = progress.STATE

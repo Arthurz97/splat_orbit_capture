@@ -130,7 +130,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
         scene.render.film_transparent = config["background"] == "ALPHA" or self._use_compositor
         scene.render.image_settings.file_format = "PNG"
         scene.render.image_settings.color_mode = "RGBA"
-        scene.render.image_settings.color_depth = "8"
+        scene.render.image_settings.color_depth = config["color_depth"]
         scene.render.image_settings.compression = 15
         scene.render.use_motion_blur = False
         scene.render.use_compositing = self._use_compositor
@@ -250,6 +250,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "res_y": settings.resolution_y,
             "background": settings.background,
             "samples": getattr(settings, "samples", 64),
+            "color_depth": getattr(settings, "color_depth", "8"),
         }
 
         self._render_info = {
@@ -266,6 +267,7 @@ class SPLATCAP_OT_render(bpy.types.Operator):
             "lens": settings.lens,
             "overlap": settings.overlap,
             "samples": getattr(settings, "samples", 64),
+            "color_depth": getattr(settings, "color_depth", "8"),
             "fit_per_camera": getattr(settings, "fit_per_camera", False),
             "fit_per_camera_mode": getattr(settings, "fit_per_camera_mode", "VOLUME"),
             "alpha_threshold": float(getattr(settings, "alpha_threshold", 0.0)),

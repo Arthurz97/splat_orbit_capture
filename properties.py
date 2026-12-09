@@ -361,6 +361,15 @@ class SplatCaptureSettings(bpy.types.PropertyGroup):
         description="Output height in pixels for each view",
     )
     samples: bpy.props.IntProperty(name="Samples", default=64, min=1, max=4096, description="Render samples per view")
+    color_depth: bpy.props.EnumProperty(
+        name="Color Bits",
+        items=[
+            ("8", "8", "8-bit PNG, ready for reconstruction"),
+            ("16", "16", "16-bit PNG, for post-processing the renders"),
+        ],
+        default="8",
+        description="Bit depth of the color PNG; masks are always 8-bit. Use 16 when adjusting the renders in post",
+    )
     isolate_splat: bpy.props.BoolProperty(
         name="Isolate Splat",
         default=True,
