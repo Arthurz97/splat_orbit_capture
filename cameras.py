@@ -181,6 +181,25 @@ def sphere_positions(count, elev_min_deg, elev_max_deg, distance):
     return pts
 
 
+def ring_order(directions):
+    """Order spiral directions into latitude bands, azimuth inside each band.
+
+    The cameras are the same; only their order (and so the rendered numbering)
+    changes, so the sequence sweeps around the object band by band instead of
+    jumping along the spiral.
+    """
+    count = len(directions)
+    if count < 3:
+        return list(directions)
+    size = max(1, int(round(math.sqrt(2.0 * count))))
+    ordered = []
+    for start in range(0, count, size):
+        ordered.extend(
+            sorted(directions[start:start + size], key=lambda d: math.atan2(d.y, d.x))
+        )
+    return ordered
+
+
 def _basis(direction):
     """Orthonormal (right, up) for a camera looking along `direction`."""
     d = direction.normalized() if direction.length > 1e-9 else Vector((0.0, 0.0, 1.0))
@@ -475,7 +494,7 @@ def generate_cameras(scene, settings, center, radius, target_name=TARGET_NAME, c
         else:  # FIBONACCI
             fib_min, fib_max = fibonacci_elevation_range(settings)
             directions, distance = fitted(
-                lambda n: sphere_positions(n, fib_min, fib_max, 1.0),
+                lambda n: ring_order(sphere_positions(n, fib_min, fib_max, 1.0)),
                 initial_count(),
             )
         for i, direction in enumerate(directions):
